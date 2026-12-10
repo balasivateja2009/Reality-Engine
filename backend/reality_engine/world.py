@@ -64,6 +64,14 @@ def compute_geometry_metrics(geom: Dict[str, Any], mass_kg: Optional[float]) -> 
             iy = 0.5 * m * r * r
             ix = m * (3.0 * r * r + h * h) / 12.0
             inertia = [ix, iy, ix]
+    elif gtype == "cone":
+        r,h=float(geom["radius"]),float(geom["height"])
+        vol=math.pi*r*r*h/3
+        area=math.pi*r*(r+math.hypot(r,h))
+        if m is not None:
+            # Uniform solid cone, about its centre of mass.
+            ix=3*m*r*r/20+3*m*h*h/80
+            inertia=[ix,3*m*r*r/10,ix]
     elif gtype == "tube":
         vol, area, inertia = tube_metrics(geom, m)
     elif gtype == "torus":
@@ -128,6 +136,19 @@ def normalize_entity(raw: Dict[str, Any], index: int = 0) -> Dict[str, Any]:
 
     metrics = compute_geometry_metrics(geom, mass_q["value"])
     inertia_diag = dyn_raw.get("inertiaDiagonalKgM2") or metrics["inertiaDiagonalKgM2"]
+    restitution=_q(mat_val("restitution", None if kind in ("reconstructed", "trackedObject") else .8),"1",epistemic)
+    override=dyn_raw.get("restitutionOverride")
+    if restitution["value"] is not None and not 0<=restitution["value"]<=1:
+        raise ValueError("Material restitution must be between zero and one")
+    if override is not None and (type(override) not in (int,float) or not 0<=override<=1):
+        raise ValueError("Object restitution must be between zero and one")
+    if "collisionEnabled" in raw and type(raw["collisionEnabled"]) is not bool:
+        raise ValueError("Collision participation must be true or false")
+    aerodynamic=(dyn_raw.get("dragCoefficient"),dyn_raw.get("referenceAreaM2"))
+    if any(value is not None for value in aerodynamic) and not all(
+        type(value) in (int,float) and math.isfinite(value) and value>=0 for value in aerodynamic
+    ):
+        raise ValueError("Specify both a nonnegative drag coefficient and a reference area in m²")
 
     return {
         "id": eid,
@@ -135,6 +156,7 @@ def normalize_entity(raw: Dict[str, Any], index: int = 0) -> Dict[str, Any]:
         "parentId": raw.get("parentId"),
         "kind": kind,
         "isStatic": is_static,
+        **({"collisionEnabled":raw["collisionEnabled"]} if "collisionEnabled" in raw else {}),
         "locked": bool(raw.get("locked", False)),
         "geometry": {**geom, "volumeM3": metrics["volumeM3"], "surfaceAreaM2": metrics["surfaceAreaM2"]},
         "pose": {
@@ -146,7 +168,7 @@ def normalize_entity(raw: Dict[str, Any], index: int = 0) -> Dict[str, Any]:
         "material": {
             "preset": preset_name or None,
             "density": _q(mat_val("density", None), "kg/m^3", epistemic),
-            "restitution": _q(mat_val("restitution", None if kind in ("reconstructed", "trackedObject") else 0.8), "1", epistemic),
+            "restitution": restitution,
             "friction": _q(mat_val("friction", None if kind in ("reconstructed", "trackedObject") else 0.15), "1", epistemic),
             "thermalConductivity": _q(mat_val("thermalConductivity", None), "W/(m*K)", epistemic),
             "specificHeat": _q(mat_val("specificHeat", None), "J/(kg*K)", epistemic),
@@ -159,6 +181,8 @@ def normalize_entity(raw: Dict[str, Any], index: int = 0) -> Dict[str, Any]:
         },
         "dynamics": {
             "mass": mass_q,
+            **({"restitutionOverride":override} if override is not None else {}),
+            **(dict(zip(("dragCoefficient","referenceAreaM2"),aerodynamic)) if aerodynamic[0] is not None else {}),
             "inertiaDiagonalKgM2": [float(v) for v in inertia_diag],
             "velocity": np.asarray(dyn_raw.get("velocity", [0.0, 0.0, 0.0]), dtype=float).tolist(),
             "angularVelocity": np.asarray(dyn_raw.get("angularVelocity", [0.0, 0.0, 0.0]), dtype=float).tolist(),
@@ -328,7 +352,8 @@ def build_world_template(template_name: str) -> Dict[str, Any]:
     floor = {"id": "ground", "name": "Ground Surface", "kind": "surface", "isStatic": True, "geometry": {"type": "plane", "normal": [0, 1, 0], "offset": 0}, "material": {"preset": "concrete", "restitution": 0.6}}
 
     if t == "empty_grid":
-        return normalize_world({"name": "Infinite Grid Workspace", "template": "empty_grid", "description": "Clean open scientific grid workspace.", "entities": [floor]})
+        return normalize_world({"name": "Infinite Grid Workspace", "template": "empty_grid",
+                                "description": "Empty workspace with a visual reference grid.", "entities": []})
     if t == "space":
         return normalize_world({
             "name": "Orbital Space Environment", "template": "space",

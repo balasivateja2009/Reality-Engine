@@ -6,6 +6,12 @@ function formatQuaternion(values) {
 }
 function geometry(body) {
   const g=body.geometry;
+  if(g.type==='plane'){
+    const normal=new T.Vector3(...(g.normal||[0,1,0])).normalize();
+    const orientation=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),normal);
+    return new T.PlaneGeometry(128,128).applyQuaternion(orientation).translate(...normal.multiplyScalar(g.offset||0).toArray());
+  }
+  if(g.type==='cone')return new T.ConeGeometry(g.radius,g.height,32);
   if(g.type==='box')return new T.BoxGeometry(...g.size);
   if(g.type==='sphere')return new T.SphereGeometry(g.radius,32,20);
   if(g.type==='cylinder'){
@@ -50,9 +56,8 @@ export function createScene(host,{onSelect,onChange,onReadout,onMessage}) {
   const key=new T.DirectionalLight('#ffe6cd',2.4);key.position.set(-6,11,7);key.castShadow=true;
   key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:.5,far:45});
   key.shadow.normalBias=.025;scene.add(key);
-  const floor=new T.Mesh(new T.PlaneGeometry(300,300),new T.MeshStandardMaterial({color:'#60727e',roughness:.91}));
-  floor.rotation.x=-Math.PI/2;floor.position.y=-.015;floor.receiveShadow=true;scene.add(floor);
   const grid=new T.GridHelper(36,36,'#6c9a99','#708895');grid.material.opacity=.32;grid.material.transparent=true;scene.add(grid);
+  const up=new T.Vector3(0,1,0);
   const physical=new T.Group(), links=new T.Group(), overlays=new T.Group(), plots=new T.Group();
   scene.add(physical,links,overlays,plots);
   let world, selected, eventStart, edit, playback, last=performance.now();
@@ -83,7 +88,7 @@ export function createScene(host,{onSelect,onChange,onReadout,onMessage}) {
       if(entity.geometry.type!=='pointCloud'||entity.geometry.vertexFrame==='entity'){
         mesh.position.fromArray(entity.pose.position);mesh.quaternion.copy(formatQuaternion(entity.pose.orientation));mesh.scale.fromArray(entity.pose.scale);
       }
-      mesh.castShadow=!mesh.isPoints;mesh.receiveShadow=true;
+      mesh.castShadow=!mesh.isPoints&&entity.geometry.type!=='plane';mesh.receiveShadow=true;
       mesh.userData.id=entity.id;entities.set(entity.id,mesh);physical.add(mesh);
       if(part?.type==='LAMP')lampMaterials.set(entity.id,mesh.material);
     }
@@ -107,9 +112,18 @@ export function createScene(host,{onSelect,onChange,onReadout,onMessage}) {
       }
     }
     if(!entities.has(selected))selected=null;
+    grid.position.set(0,0,0);grid.quaternion.identity();
+    const ground=next.entities.find(body=>body.geometry.type==='plane'&&mounted(body.id));
+    if(ground){
+      const mesh=mounted(ground.id);
+      const normal=new T.Vector3(...(ground.geometry.normal||[0,1,0])).normalize().applyQuaternion(mesh.quaternion);
+      grid.quaternion.setFromUnitVectors(up,normal);
+      grid.position.copy(mesh.position).addScaledVector(normal,(ground.geometry.offset||0)+.002);
+    }
   }
   function choose(id){
-    selected=id;box.visible=entities.has(id);
+    selected=id;
+    box.visible=entities.has(id)&&world?.entities.find(body=>body.id===id)?.geometry.type!=='plane';
     if(box.visible)box.setFromObject(mounted(id));
     onSelect(id);
   }
@@ -198,7 +212,8 @@ export function createScene(host,{onSelect,onChange,onReadout,onMessage}) {
   });
   function frame(includePlots=true){
     const bounds=new T.Box3();
-    for(const object of [...physical.children,...(includePlots?plots.children:[])])bounds.expandByObject(object);
+    for(const object of [...physical.children.filter(item=>world?.entities.find(body=>body.id===item.userData.id)?.geometry.type!=='plane'),
+      ...(includePlots?plots.children:[])])bounds.expandByObject(object);
     if(bounds.isEmpty()){orbit.target.set(0,.7,0);camera.position.set(5,4.2,8);}
     else {
       bounds.getCenter(orbit.target);

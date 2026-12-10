@@ -26,6 +26,7 @@ from .science_graph import catalog as science_catalog, compile_graph, run_graph
 from .studies import record_run
 from .validation import validate_geometry
 from .solvers.assemblies import simulate_rotary_drive, simulate_serial_arm
+from .solvers.contact import simulate_contact
 from .solvers import (
     simulate_mechanics, compare_experiment_branches,
     solve_circuit_dc, solve_circuit_ac, solve_circuit_transient,
@@ -371,6 +372,8 @@ class AIOrchestrator:
             self.last_simulation = simulate_mechanics(self.session.world, p.get("durationSeconds", 5.0), p.get("stepSeconds", 0.01), p.get("maxSamples", 250))
             self.simulation_digest = self._mechanics_digest()
             return self.last_simulation
+        if action == "sim.solidContact":
+            return simulate_contact(self.session.world,p.get("durationSeconds",3),p.get("stepSeconds",.004))
         if action == "sim.rotaryDrive":
             self.last_simulation = None
             return simulate_rotary_drive(self.session.world, p["experiment"])

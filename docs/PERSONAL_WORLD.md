@@ -1,5 +1,13 @@
 # Personal World
 
+## Solid contact, reconstruction and discovery
+
+A new Personal World contains a visual grid and no physical ground. Add a plane through **World → Add ground**, or place a fixed box for a finite platform. **Properties** sets an object's restitution override and collision participation. **Properties → Drag** sets reference area and drag coefficient separately. Use **Run → Solid contact** on a primitive scene to play, pause, step and scrub. Install `requirements-physics.txt` to enable Bullet. This model supports sphere, box, cylinder and cone colliders and static planes. It uses a fixed time step and approximate contact friction. For spring, shaft and gear constraints, run the dedicated analytic experiment. Gears in that experiment use ideal ratios.
+
+The calibrated views workflow accepts either independent metric camera poses or two known intrinsic calibrations and optional measured separation. A JSON file with `schema: "rdbg.relative-calibration.v1"`, `views` containing the two named calibrated images, and optional `baselineM` enables relative pose recovery. Without the measured baseline, review the orientation and inliers. Metric geometry becomes available after valid scale has been supplied.
+
+Attach a uniformly sampled recording of one state, then choose **Discover dynamics**. Review the scalar rates, model family and held-out prediction error before applying. The name and units of the measured state remain attached to the evidence. The inference is limited to low-order autonomous scalar dynamics.
+
 Run the Python backend from the repository root. A new session starts on the neutral floor with an empty editable world. **World → Examples** loads editable worlds into the same workspace. Undo returns to the previous world. **World → Open world** opens named saves or recent recovery points. Engineering regression tools remain available at `/world/compat`.
 
 ```powershell

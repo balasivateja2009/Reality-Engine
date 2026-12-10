@@ -275,6 +275,10 @@ async function verifyAIFirst(){
 }
 
 async function verifyPersonalWorld(){
+  const suffix=crypto.randomUUID().slice(0,7);
+  const reboundName='Rebound verification '+suffix;
+  const programName='Programmable smoke world '+suffix;
+  const reconstructionName='Verified reconstruction '+suffix;
   const call=async(path,payload)=>{
     const r=await fetch(base+'/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const result=await r.json();assert.ok(r.ok,JSON.stringify(result));return result;
@@ -288,6 +292,10 @@ async function verifyPersonalWorld(){
     if(field.type==='checkbox')field.checked=${JSON.stringify(value)};
     else field.value=${JSON.stringify(value)};
     field.dispatchEvent(new Event('change'));})()`);
+  if((await world()).template!=='empty_grid'||(await world()).entities.length){
+    await click('#world-menu summary');await click('#create-world');await buttonInSheet('Create empty world');
+    await waitFor("!document.querySelector('#empty-message').hidden && document.querySelector('#playbar').hidden");
+  }
   const project=await world();
   assert.equal(project.template,'empty_grid');
   await waitFor("!document.querySelector('#empty-message').hidden && document.querySelector('#playbar').hidden");
@@ -304,6 +312,51 @@ async function verifyPersonalWorld(){
     await waitFor("!document.querySelector('#empty-message').hidden && document.querySelector('#playbar').hidden");
   }
   async function mouse(type,x,y,button='none',buttons=0){await send('Input.dispatchMouseEvent',{type,x,y,button,buttons,clickCount:1});}
+  if(process.env.REALITY_SMOKE_REALISM==='1'){
+    assert.deepEqual((await world()).entities,[]);
+    await click('#world-menu summary');await click('#add-component');await titleIs('Add component');
+    await waitFor("[...document.querySelectorAll('#context-body button')].some(item=>item.textContent==='Place component')");
+    await setField('Name','Rebound sphere');await setField('Shape','sphere');
+    await setField('Motion','mobile');await setField('Radius (m)',.18);
+    await buttonInSheet('Place component');await titleIs('Rebound sphere');
+    await buttonInSheet('Properties');
+    await setField('Restitution override (0–1)',.65);await buttonInSheet('Update contact properties');
+    await waitFor("document.querySelector('#notice').textContent.includes('World updated')");
+    assert.equal((await world()).entities[0].dynamics.restitutionOverride,.65);
+    await click('#world-menu summary');await click('#add-ground');await titleIs('Add physical ground');
+    await setField('Ground elevation (m)',-.65);await setField('Restitution (0–1)',.9);
+    await buttonInSheet('Place ground');await titleIs('Physical ground');
+    const ground=(await world()).entities.find(item=>item.geometry.type==='plane');
+    assert.equal(ground.pose.position[1],-.65);
+    await click('#run-system');await buttonInSheet('Solid contact');
+    await waitFor("!document.querySelector('#transport').hidden");
+    await click('#play-toggle');
+    await evaluate("document.querySelector('#scrub').value=13;document.querySelector('#scrub').dispatchEvent(new Event('input'))");
+    await capture('personal-world-solid-contact');
+    await click('#world-menu summary');await click('#save-world');await titleIs('Save world');
+    await setField('Name',reboundName);
+    await buttonInSheet('Save');
+    await waitFor("document.querySelector('#notice').textContent.includes('World saved')");
+    await empty();
+    await click('#world-menu summary');await click('#open-world');await titleIs('Open world');
+    await shows(reboundName);
+    await buttonInSheet(reboundName);
+    await waitFor("document.querySelector('#notice').textContent.includes('World opened')");
+    assert.equal((await world()).entities.find(item=>item.id===ground.id).material.restitution.value,.9);
+    await click('#run-system');await buttonInSheet('Solid contact');
+    await waitFor("!document.querySelector('#transport').hidden");
+    await empty();
+    await evaluate(`(()=>{const rows=Array.from({length:151},(_,i)=>[i/50,1.8*Math.exp(-1.17*i/50)].join(','));
+      const files=new DataTransfer();files.items.add(new File([['time_s,V',...rows].join('\\n')],
+        'sensor-decay.csv',{type:'text/csv'}));const input=document.querySelector('#files');
+      input.files=files.files;input.dispatchEvent(new Event('change'));})()`);
+    await shows('Measurements');await buttonInSheet('Discover dynamics');await titleIs('Discover scalar dynamics');
+    await buttonInSheet('Discover and review');await titleIs('Ready to review');
+    await buttonInSheet('Apply to world');await shows('Dynamics discovery');
+    await capture('personal-world-discovery');
+    await empty();
+    console.log('Chrome verified empty space, explicit ground, restitution playback, saved replay and sensor equation discovery.');
+  }
   const parts = [
     {id:'supply',entityId:'supply',type:'V',n1:'plus',n2:'0',value:8.6},
     {id:'lever',entityId:'lever',type:'SW',n1:'plus',n2:'out',value:.08,closed:false},
@@ -431,7 +484,7 @@ async function verifyPersonalWorld(){
   assert.equal((await (await fetch(base+'/api/agent/task?id='+draft.id)).json()).task.status,'applied');
   await click('#world-menu summary');await click('#save-world');
   await titleIs('Save world');
-  await evaluate("document.querySelector('#context input').value='Programmable smoke world'");
+  await setField('Name',programName);
   await buttonInSheet('Save');
   await waitFor("document.querySelector('#notice').textContent.includes('World saved')");
   const beforeExample=(await world()).id;
@@ -445,8 +498,8 @@ async function verifyPersonalWorld(){
   await waitFor("document.querySelector('#notice').textContent.includes('World updated')");
   assert.equal((await world()).id,beforeExample);
   await click('#world-menu summary');await click('#open-world');await titleIs('Open world');
-  await waitFor("[...document.querySelectorAll('#context button')].some(b=>b.textContent==='Programmable smoke world')");
-  await buttonInSheet('Programmable smoke world');
+  await shows(programName);
+  await buttonInSheet(programName);
   await waitFor("document.querySelector('#notice').textContent.includes('World opened')");
   assert.equal((await world()).id,beforeExample);
   await empty();
@@ -599,7 +652,7 @@ async function verifyPersonalWorld(){
     await waitFor("document.querySelectorAll('#attachments button').length===3");
     await titleIs('view-2.png');await buttonInSheet('Reconstruct calibrated views');
     await attach([['calibration.json','application/json']],'#context-body input[type=file]',false);
-    await buttonInSheet('Triangulate and place');await shows('Median reprojection error');
+    await buttonInSheet('Reconstruct views');await shows('Median reprojection error');
     assert.ok((await world()).entities.some(item=>item.provenance?.sourceImages?.length===3));
     await capture('personal-world-multiview');
     if(process.env.REALITY_SMOKE_FINAL==='1'){
@@ -613,14 +666,32 @@ async function verifyPersonalWorld(){
       await buttonInSheet('Properties');await shows('Sample extents');await shows('Source evidence');
       await capture('acceptance-reconstruction-inspector');
       await click('#world-menu summary');await click('#save-world');await titleIs('Save world');
-      await setField('Name','Verified reconstruction');await buttonInSheet('Save');
+      await setField('Name',reconstructionName);await buttonInSheet('Save');
       await waitFor("document.querySelector('#notice').textContent.includes('World saved')");
       await empty();await click('#world-menu summary');await click('#open-world');await titleIs('Open world');
-      await shows('Verified reconstruction');await buttonInSheet('Verified reconstruction');
+      await shows(reconstructionName);await buttonInSheet(reconstructionName);
       await waitFor("document.querySelector('#notice').textContent.includes('World opened')");
       const restored=(await world()).entities.find(item=>item.id===original.id);
       assert.deepEqual(restored.pose.position,edited.pose.position);
       assert.deepEqual(restored.provenance.sourceImages,original.provenance.sourceImages);
+    }
+    if(process.env.REALITY_SMOKE_REALISM==='1'){
+      const source=JSON.parse(await readFile(new URL('../verification/evidence/calibration.json',import.meta.url),'utf8'));
+      const views=source.views.slice(0,2).map(({name,intrinsics,distortion})=>({name,intrinsics,distortion}));
+      const baselineM=Math.hypot(...source.views[1].centerM.map((value,i)=>value-source.views[0].centerM[i]));
+      const estimated=async scale=>{
+        await evaluate("[...document.querySelectorAll('#attachments button')].find(item=>item.textContent==='view-1.png').click()");
+        await buttonInSheet('Reconstruct calibrated views');
+        const data=JSON.stringify({schema:'rdbg.relative-calibration.v1',views,...(scale?{baselineM}:{})});
+        await evaluate(`(()=>{const files=new DataTransfer();
+          files.items.add(new File([${JSON.stringify(data)}],'relative.json',{type:'application/json'}));
+          document.querySelector('#context-body input[type=file]').files=files.files;})()`);
+        await buttonInSheet('Reconstruct views');
+      };
+      const count=(await world()).entities.length;
+      await estimated(false);await shows('Relative pose inliers');assert.equal((await world()).entities.length,count);
+      await estimated(true);await shows('Median reprojection error');assert.equal((await world()).entities.length,count+1);
+      await capture('personal-world-relative-photos');
     }
     await attach([['sensor.csv','text/csv']]);await titleIs('sensor.csv');
     await buttonInSheet('Compare predictions');

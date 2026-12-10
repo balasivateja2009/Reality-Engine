@@ -22,7 +22,7 @@ from .construction_geometry import SHAPES
 from .construction_tools import TOOLS
 from .instruments import sample_instrument
 from .journal import audit_studies
-from .multiview import triangulate_views
+from .multiview import estimate_relative_views, triangulate_views
 from .persistence import WorldRepository
 from .providers import Connection
 from .studies import audio_report, record_run, run_study, sensor_report, spring_edit, stereo_report
@@ -408,12 +408,15 @@ def create_server(host: str = "127.0.0.1", port: int = 8765, storage_dir: Option
                         for data in raw]
                 if any(image is None or image.ndim!=2 for image in images):
                     raise ValueError("A source image could not be decoded")
-                report=triangulate_views(images,views)
+                relative=body.get("poseMode")=="relative"
+                report=estimate_relative_views(images,views,body.get("baselineM")) if relative else triangulate_views(images,views)
+                if relative and "points" not in report:
+                    return self._send(200,{"entityId":None,"result":report})
                 report["sampledPoints"]=report.pop("points")
                 key="multiview_"+uuid.uuid4().hex[:12]
                 return self._place_reconstruction(world,digest,sources,key,"Calibrated multi-view reconstruction",
                     "multiview",{**world["coordinateFrame"],"id":key+"_reference"},report,{"views":views},
-                    "feature triangulation from supplied metric camera poses")
+                    "relative camera pose and declared metric baseline" if relative else "feature triangulation from supplied metric camera poses")
             except (KeyError,TypeError,ValueError,OSError,cv2.error,np.linalg.LinAlgError) as exc:
                 return self._send(400,{"error":str(exc)})
 

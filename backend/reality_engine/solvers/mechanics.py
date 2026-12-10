@@ -86,9 +86,12 @@ def simulate_mechanics(
     bodies, planes = [], []
     for e in world["entities"]:
         geom = e["geometry"]
+        restoration=e["dynamics"].get("restitutionOverride",e["material"]["restitution"]["value"])
+        restoration=.8 if restoration is None else restoration
         if geom.get("type") == "plane":
             n = np.asarray(geom.get("normal", [0.0, 1.0, 0.0]), dtype=float)
-            planes.append({"normal": n / max(1e-12, float(np.linalg.norm(n))), "offset": float(geom.get("offset", 0.0)), "restitution": float(e["material"]["restitution"]["value"] or 0.8), "friction": float(e["material"]["friction"]["value"] or 0.15)})
+            if e.get("collisionEnabled",True):
+                planes.append({"normal": n / max(1e-12, float(np.linalg.norm(n))), "offset": float(geom.get("offset", 0.0)), "restitution": restoration, "friction": float(e["material"]["friction"]["value"] or 0.15)})
             continue
         is_static = bool(e["isStatic"])
         mass = float("inf") if is_static else float(e["dynamics"]["mass"]["value"] or 1.0)
@@ -108,9 +111,10 @@ def simulate_mechanics(
             "applied_torque": np.asarray(e["dynamics"]["appliedTorque"], dtype=float),
             "drag1": float(e["dynamics"]["linearDrag"]["value"] or 0.0),
             "drag2": float(e["dynamics"]["quadraticDrag"]["value"] or 0.0),
+            "dragArea":e["dynamics"].get("dragCoefficient",0)*e["dynamics"].get("referenceAreaM2",0),
             "ang_damp": float(e["dynamics"]["angularDamping"]["value"] or 0.0),
             "charge": float(e["dynamics"]["charge"]["value"] or 0.0),
-            "restitution": float(e["material"]["restitution"]["value"] or 0.8),
+            "restitution": restoration,
             "radius": radius,
         })
 
@@ -144,10 +148,7 @@ def simulate_mechanics(
             v_rel = V[i] - wind_loc
             speed = float(np.linalg.norm(v_rel))
             # Drag (explicit linear/quadratic + region fluid drag if inside fluid tank)
-            f_drag = -(b["drag1"] * v_rel + b["drag2"] * speed * v_rel)
-            if reg and reg.get("fluidDensityKgM3") is not None and reg["fluidDensityKgM3"] > 0:
-                area_c = math.pi * (b["radius"] ** 2)
-                f_drag -= 0.5 * rho_loc * 0.47 * area_c * speed * v_rel
+            f_drag = -(b["drag1"]+(b["drag2"]+.5*rho_loc*b["dragArea"])*speed)*v_rel
             # Archimedes buoyancy in dense fluid regions
             f_buoy = -rho_loc * b["volume"] * g_loc if (reg and reg.get("fluidDensityKgM3") is not None and reg["fluidDensityKgM3"] > 0) else np.zeros(3)
             # Lorentz EM force

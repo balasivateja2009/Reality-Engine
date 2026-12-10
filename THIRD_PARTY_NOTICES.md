@@ -15,6 +15,7 @@ The independent development by Claude (Anthropic), commissioned and supplied by 
   - Geometric & uncertainty validation metrics (`apps/validation-dashboard/scientific.js` — Chamfer distance, Hausdorff distance, measurement error metrics, Type A/B uncertainty) integrated and refined with KD-tree acceleration, Bessel's correction (`ddof=1`), and Student-t coverage factors in `backend/reality_engine/validation.py` and `preview/index.html`, with all hardcoded mock datasets removed.
 
 ## External Libraries & Runtimes
+- **Panda3D 1.10.16 and Bullet** provide optional rigid-body contact and collision detection. Install from the external Panda3D distribution, which includes its modified BSD license and third-party notices. [Panda3D package](https://pypi.org/project/Panda3D/)
 - **NumPy / SciPy / SymPy** (BSD-3-Clause): Numerical solvers, KD-tree spatial queries, statistical distributions, symbolic differentiation, ODE integration, nonlinear fitting.
 - **OpenCV** (Apache 2.0): Video decoding (`cv2.VideoCapture`), MOG2 motion segmentation, contour extraction.
 - **jsonschema** (MIT): Validation of `rdbg.scene.v2`, `rdbg.ai-command.v1`, and `rdbg.investigation.v2` schemas.

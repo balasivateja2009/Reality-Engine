@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import json
+import math
 import re
 from dataclasses import dataclass
 from typing import Callable
@@ -149,6 +150,21 @@ def define_function(engine,args,stop):
     return action("math.visualize")(engine,{"id":args["id"]},stop)
 
 
+def add_ground(engine,args,stop):
+    slope=math.radians(args["slopeDegrees"])
+    entity={"id":args["id"],"name":args["name"],"isStatic":True,"kind":"surface",
+            "geometry":{"type":"plane","normal":[-math.sin(slope),math.cos(slope),0],"offset":0},
+            "pose":{"position":[0,args["elevationM"],0]},
+            "material":{"preset":"concrete","friction":args["friction"],"restitution":args["restitution"]}}
+    return action("world.compose")(engine,{"upsert":{"entities":[entity]}},stop)
+
+
+def set_drag(engine,args,stop):
+    return action("world.compose")(engine,{"upsert":{"entities":[{"id":args["id"],"dynamics":{
+        "dragCoefficient":args["dragCoefficient"],"referenceAreaM2":args["referenceAreaM2"],
+        "linearDrag":args["linearDragKgS"]}}]}},stop)
+
+
 def bind_circuit_heating(engine,args,stop):
     settings=dict(args)
     experiment={key:settings.pop(key) for key in ("id","name","circuitId")}
@@ -214,11 +230,24 @@ OPERATIONS = {
     "define_experiment": Operation("Bind a named experiment to physical objects, equations or explicitly applicable world conditions.",
         {"type":"object","required":["id","model","params"],"additionalProperties":False,"properties":{
             "id":ID,"name":{"type":"string","maxLength":100},"entityId":ID,"circuitId":ID,"viewId":ID,
-            "model":choice("mechanics","rotaryDrive","serialArm","thermalLumped","idealGas","fluidStatics","opticalBench","circuitDC","circuitHeating","visualization"),
+            "model":choice("mechanics","solidContact","rotaryDrive","serialArm","thermalLumped","idealGas","fluidStatics","opticalBench","circuitDC","circuitHeating","visualization"),
             "params":OBJECT}},define_experiment,"draft",record(changes=OBJECT),
         ("The gas model accepts ambientPressure/ambientTemperature plus other state variables. Fluid depth requires vertical gravity and an explicit or regional density.",)),
     "run_experiment": Operation("Run a named model on the current draft.",record(experimentId=ID),
                                 action("world.runExperiment"),notes=("Uses current world entities and model bindings.",)),
+    "simulate_contact": Operation("Run solid primitive contacts, stacking and bouncing in the current world.",
+        record(durationSeconds={"type":"number","exclusiveMinimum":0,"maximum":30,"x-unit":"s"},
+               stepSeconds={"type":"number","exclusiveMinimum":0,"maximum":.008,"x-unit":"s"}),
+        action("sim.solidContact")),
+    "add_ground": Operation("Create an explicit physical ground or inclined plane, separate from the visual grid.",
+        record(id=ID,name=VIEW_SCHEMA["properties"]["name"],elevationM={"type":"number","x-unit":"m"},
+               slopeDegrees={"type":"number","exclusiveMinimum":-90,"exclusiveMaximum":90,
+                             "description":"Use zero for a flat horizontal ground."},
+               friction={"type":"number","minimum":0,"maximum":1},
+               restitution={"type":"number","minimum":0,"maximum":1}),add_ground,"draft"),
+    "set_drag": Operation("Set a body's drag coefficient, reference area and linear drag.",
+        record(id=ID,dragCoefficient={"type":"number","minimum":0},referenceAreaM2={"type":"number","minimum":0,"x-unit":"m^2"},
+               linearDragKgS={"type":"number","minimum":0,"x-unit":"kg/s"}),set_drag,"draft"),
     "show_view": Operation("Compute a saved mathematical visualization.",record(id=ID),action("math.visualize")),
     "sample_instrument": Operation("Read an existing probe or meter from its bound model.",record(instrumentId=ID),
                                    action("instruments.sample"),notes=("Motion probes require a recent mechanics result from this draft.",)),
@@ -269,7 +298,9 @@ def catalog(query=""):
     def terms(value):
         value=re.sub(r"([a-z0-9])([A-Z])",r"\1 \2",value)
         words=re.findall(r"[a-zA-Z][a-zA-Z0-9]+",value.lower())
-        return {word[:-3]+"y" if len(word)>4 and word.endswith("ies") else
+        geometric_forms={"spherical":"sphere","cylindrical":"cylinder","conical":"cone"}
+        return {geometric_forms[word] if word in geometric_forms else
+                word[:-3]+"y" if len(word)>4 and word.endswith("ies") else
                 word[:-1] if len(word)>4 and word.endswith("s") else word for word in words}
 
     ignored={"for","the","to","of","in","with","and","use","run","using","on","from","report","result","one"}
