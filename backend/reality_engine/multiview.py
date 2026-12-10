@@ -56,6 +56,51 @@ def triangulate_views(images, calibrations):
     if np.any(np.linalg.norm(centers[1:]-centers[0],axis=1)<1e-4):
         raise ValueError("Metric triangulation needs translated camera centers")
     cameras=[_camera(image,record) for image,record in zip(images,calibrations)]
+    return _triangulate(cameras)
+
+
+def estimate_relative_views(images, calibrations, baseline=None):
+    """Recover a two-view relative pose. Metric placement needs an independent baseline."""
+    if len(images)!=2 or len(calibrations)!=2:
+        raise ValueError("Relative camera recovery uses exactly two views")
+    rotation=np.eye(3)
+    provisional=[_camera(image,{**record,"centerM":[0,0,0],"cameraToWorld":rotation})
+                 for image,record in zip(images,calibrations)]
+    (_,left_k,left_pixels,left_features),(_,right_k,right_pixels,right_features)=provisional
+    left_k,right_k=left_k[:,:3],right_k[:,:3]
+    matches=_matches(left_features,right_features)
+    if len(matches)<24:
+        raise ValueError("Too few corresponding features to estimate relative pose")
+    first,second=np.asarray(matches).T
+    left,right=left_pixels[first],right_pixels[second]
+    a=(np.column_stack((left,np.ones(len(left))))@np.linalg.inv(left_k).T)[:,:2]
+    b=(np.column_stack((right,np.ones(len(right))))@np.linalg.inv(right_k).T)[:,:2]
+    focal=min(left_k[0,0],left_k[1,1],right_k[0,0],right_k[1,1])
+    threshold=1.5/focal
+    essential,inliers=cv2.findEssentialMat(a,b,np.eye(3),method=cv2.RANSAC,prob=.999,threshold=threshold)
+    if essential is None or essential.shape!=(3,3):
+        raise ValueError("A unique essential matrix could not be estimated")
+    _,rot,translation,mask=cv2.recoverPose(essential,a,b,np.eye(3),mask=inliers)
+    count=int(np.count_nonzero(mask))
+    _,plane=cv2.findHomography(a,b,cv2.RANSAC,threshold*2)
+    if count<20 or count<len(matches)*.25 or (plane is not None and np.mean(plane)>.92):
+        raise ValueError("Relative pose has insufficient parallax or is ambiguous on predominantly planar evidence")
+    details={"relativePoseInliers":count,"descriptorMatches":len(matches),"cameraToReferenceRotation":rot.T.tolist(),
+             "scaleStatus":"unknown" if baseline is None else "declared baseline"}
+    if baseline is None:
+        return {**details,"scope":"Relative orientation was estimated. Metric geometry requires an independently measured camera separation."}
+    if type(baseline) not in (float,int) or not math.isfinite(baseline) or not .001<=baseline<=1000:
+        raise ValueError("Supply an independently measured baseline from 0.001 to 1,000 metres")
+    center=(-rot.T@translation[:,0])*baseline
+    cameras=[provisional[0],(center,right_k@np.column_stack((rot,-rot@center)),right_pixels,right_features)]
+    result=_triangulate(cameras)
+    # OpenCV reference camera is right/down/forward. Place it at the world origin facing -Z.
+    result["points"]=(np.asarray(result["points"])*[1,-1,-1]).tolist()
+    return {**result,**details,"baselineM":baseline,
+            "scope":"Metric scale uses a supplied baseline. Relative camera pose and sparse points are estimates."}
+
+
+def _triangulate(cameras):
     _,_,_,features=cameras[0]
     tracks={}
     pairs=[]

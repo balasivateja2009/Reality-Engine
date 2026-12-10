@@ -82,6 +82,7 @@
               "sim.circuitTransient",
               "sim.heat1D",
               "sim.thermalLumped",
+              "sim.solidContact",
               "sim.idealGas",
               "sim.wave1D",
               "sim.optics",

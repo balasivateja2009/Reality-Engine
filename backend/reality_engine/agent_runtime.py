@@ -200,6 +200,9 @@ class AgentRuntime:
         except (ValueError,TypeError):
             raise OperationError("argument_schema","Task budgets require 1–14 calls and 5–150 seconds") from None
         program=body.get("program")
+        mode=body.get("planningMode","adaptive")
+        if mode not in {"adaptive","staged"}:
+            raise OperationError("argument_schema","Choose adaptive or staged planning")
         if "program" in body:
             bounded(program,180_000)
             ProgramDraft.validate(program,PROGRAM_SCHEMA)
@@ -212,7 +215,7 @@ class AgentRuntime:
                "metrics":{"inputTokens":0,"outputTokens":0,"inferenceSeconds":0,"repairs":0},"summary":"Preparing a private draft.",
                "updatedAt":time.time(),"draft":snapshot,"completed":{},"display":None,"program":program,
                "nextIndex":0,"guidance":"","provider":config[0] if config else None,"evidenceFrames":images,
-               "evidenceBaseline":evidence_baseline(snapshot)}
+               "evidenceBaseline":evidence_baseline(snapshot),"planningMode":mode}
         with self.lock:
             self.launch(state,config,calls,seconds)
             return self.public(state)
@@ -284,7 +287,8 @@ class AgentRuntime:
             if config:
                 model=self.planner_factory(*config)
                 capabilities=model.agent_capabilities()
-                self.model_loop(state,draft,model,capabilities,calls,deadline,cancel,stopped)
+                planner=self.staged_loop if state.get("planningMode")=="staged" else self.model_loop
+                planner(state,draft,model,capabilities,calls,deadline,cancel,stopped)
             else:
                 self.program_loop(state,draft,stopped)
             if state["status"]=="running":
@@ -344,6 +348,100 @@ class AgentRuntime:
             value=metrics.get(source)
             if isinstance(value,(int,float)) and value>=0:
                 state["metrics"][target]+=value
+
+    def staged_loop(self,state,draft,model,capabilities,calls,deadline,cancel,stopped):
+        """Separate operation selection from argument generation and deterministic execution."""
+        selected=state.get("selectedTools") or catalog(state["objective"]+" "+state["guidance"])[:5]
+        plan=state.get("stagePlan")
+        cursor=state.get("stageCursor",0)
+        feedback=state.get("stageFeedback")
+        errors=0
+        if state.get("structuredRepair") and capabilities.get("allowStructuredRepair"):
+            capabilities={**capabilities,"tools":False}
+        for _ in range(min(calls,28-state["attempts"])):
+            if stopped() or deadline-time.monotonic()<1:
+                return
+            if plan is None:
+                step_schema=record(operation={"enum":selected},
+                                   goal={"type":"string","minLength":2,"maxLength":180})
+                schedule=record(stages={"type":"array","minItems":1,"maxItems":6,"items":step_schema})
+                tools={"decompose":("List only the operations needed to achieve the objective, in dependency order.",schedule),
+                       "discover":CONTROL["discover"],"clarify":CONTROL["clarify"]}
+                instruction="Choose a brief execution plan. Follow construction with the relevant run or measurement when the objective requests a result."
+                context={"objective":state["objective"],"followUp":state["guidance"],"world":self.small_world(draft),
+                         "available":{key:OPERATIONS[key].purpose for key in selected},"last":feedback}
+            else:
+                stage=plan[cursor]
+                operation=stage["operation"]
+                spec=OPERATIONS[operation]
+                schema=spec.model_input()
+                tools={operation:(spec.purpose,schema),"clarify":CONTROL["clarify"]}
+                instruction="Fill the one operation for this stage using exact objective values, existing IDs and supported units."
+                context={"objective":state["objective"],"followUp":state["guidance"],"currentStage":stage,
+                         "world":self.small_world(draft),"last":feedback,
+                         "argumentContract":schema,
+                         "prior":{key:brief(item["result"]) for key,item in list(draft.completed.items())[-2:]}}
+            images=()
+            if not cursor and state["evidenceFrames"] and not state.get("stageImagesSent"):
+                images=[media_record(draft.world,item["id"])["frames"][item["frame"]]["previewJpeg"]
+                        for item in state["evidenceFrames"]]
+            state["attempts"]+=1
+            state["stageImagesSent"]=bool(images) or state.get("stageImagesSent",False)
+            self.checkpoint(state)
+            try:
+                decision,cost=model.agent_turn(instruction,json.dumps(context,ensure_ascii=False),tools,
+                    capabilities=capabilities,timeout=min(28,deadline-time.monotonic()),images=images)
+                self.usage(state,cost)
+                if stopped():
+                    return
+                name,args=decision["operation"],decision["args"]
+                if name not in tools:
+                    raise OperationError("argument_schema","Select an operation available for this stage")
+                if name=="clarify":
+                    ProgramDraft.validate(args,tools[name][1])
+                    state.update(status="needs_input",summary=args["question"])
+                    return
+                if plan is None:
+                    ProgramDraft.validate(args,tools[name][1])
+                    if name=="discover":
+                        selected=list(dict.fromkeys([*catalog(args["query"])[:6],*selected]))[:10]
+                        feedback={"discovered":selected}
+                    else:
+                        plan=args["stages"]
+                        if all(item["operation"]=="inspect_world" for item in plan):
+                            plan=None
+                            raise OperationError("precondition","The world is already summarized. Include an operation that advances the objective.")
+                        self.event(state,"plan",f"Prepared {len(plan)} ordered stages.")
+                        feedback=None
+                else:
+                    key=f"step{cursor+1}"
+                    result=self.accept(state,draft,name,args,key,stopped)
+                    cursor+=1
+                    feedback={"step":key,"result":brief(result)}
+                    if cursor==len(plan):
+                        state.update(stageCursor=cursor,stagePlan=plan,status="ready",summary=
+                                     "The planned operations completed. Review the draft and computed results.")
+                        return
+                errors=0
+            except (OperationError,ProviderError) as exc:
+                if stopped():
+                    return
+                self.usage(state,getattr(exc,"metrics",{}))
+                if exc.category not in RETRYABLE:
+                    raise
+                if exc.category=="invalid_output" and capabilities.get("tools") and capabilities.get("allowStructuredRepair"):
+                    capabilities={**capabilities,"tools":False}
+                    state["structuredRepair"]=True
+                errors+=1
+                state["metrics"]["repairs"]+=1
+                feedback={"category":exc.category,"error":str(exc)[:320],"path":getattr(exc,"path",None)}
+                self.event(state,"repair",feedback["error"],category=exc.category)
+                if errors>=3:
+                    state.update(status="needs_input",summary="This stage could not be validated: "+feedback["error"])
+            state.update(stagePlan=plan,stageCursor=cursor,stageFeedback=feedback,selectedTools=selected)
+            self.checkpoint(state)
+            if state["status"]=="needs_input":
+                return
 
     def model_loop(self,state,draft,model,capabilities,calls,deadline,cancel,stopped):
         if state.get("structuredRepair") and capabilities.get("allowStructuredRepair"):

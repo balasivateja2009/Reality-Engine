@@ -16,14 +16,14 @@ VENDOR = [
     "examples/jsm/controls/TransformControls.js",
     "examples/jsm/objects/Sky.js",
 ]
-FILES = ["README.md", "LICENSE", "requirements.txt", "THIRD_PARTY_NOTICES.md",
+FILES = ["README.md", "LICENSE", "requirements.txt", "requirements-physics.txt", "THIRD_PARTY_NOTICES.md",
          "scripts/run_backend.py", "MASTER_SPECIFICATION.md", "docs/REQUIREMENTS_MATRIX.md",
          "DEVELOPMENT_STATE.md", "ENGINEERING_REPORT.md", "docs/PERSONAL_WORLD.md",
          "docs/PROGRAMMABLE_WORLD_PLAN.md", "docs/INTEGRATION_EVIDENCE.md", "docs/SUBMISSION.md"]
 SOURCE_ROOTS = ("backend","docs","preview","schemas","scripts","tests","verification",
                 "unreal/RealityEngine/Source","unreal/RealityEngine/Config","unreal/RealityEngine/Content",
                 "web_engine/src","web_engine/tests","web_engine/tools","web_engine/vendor","web_engine/models")
-SOURCE_FILES = (".gitignore","README.md","LICENSE","requirements.txt","pyproject.toml","THIRD_PARTY_NOTICES.md",
+SOURCE_FILES = (".gitignore","README.md","LICENSE","requirements.txt","requirements-physics.txt","pyproject.toml","THIRD_PARTY_NOTICES.md",
                 "MASTER_SPECIFICATION.md","DEVELOPMENT_STATE.md","ENGINEERING_REPORT.md",
                 "unreal/RealityEngine/RealityEngine.uproject","web_engine/package.json","web_engine/README.md",
                 "web_engine/DEVELOPMENT_STATE.md","web_engine/ENGINEERING_REPORT.md","web_engine/build-manifest.json")
@@ -36,6 +36,8 @@ Its browser renderer is included in this archive.
 Windows PowerShell:
   python -m venv .venv
   ./.venv/Scripts/python.exe -m pip install -r requirements.txt
+  Optional, for solid-body contact and restitution:
+  ./.venv/Scripts/python.exe -m pip install -r requirements-physics.txt
   ./.venv/Scripts/python.exe scripts/run_backend.py --port 8776
 
 Open http://127.0.0.1:8776/world/

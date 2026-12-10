@@ -202,6 +202,8 @@ def _patch_entity(previous, patch):
             result[key] = {**source, **patch[key]}
     if "geometry" in patch or not previous:
         validate_shape(result.get("geometry", {}))
+        if result["geometry"].get("type")=="plane" and result.get("isStatic") is not True:
+            raise ValueError("A collision plane must be fixed")
     if "pose" in patch or not previous:
         pose = result.get("pose", {})
         if pose.get("frameId", "world") != "world":
@@ -422,6 +424,8 @@ def experiment_call(world, experiment):
         raise ValueError("Experiment params must be an object")
     if model == "mechanics":
         return "sim.mechanics", params
+    if model == "solidContact":
+        return "sim.solidContact", params
     if model == "rotaryDrive":
         drive_inputs(world, experiment)
         return "sim.rotaryDrive", {"experiment": experiment}

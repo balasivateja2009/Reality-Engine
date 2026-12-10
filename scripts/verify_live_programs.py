@@ -53,6 +53,29 @@ def verify_single_reading(_world, display):
             "one paired reading":len(result.get("items",[]))==1}
 
 
+def verify_bob(world, _display):
+    spheres=[item for item in world["entities"] if item["geometry"]["type"]=="sphere"]
+    return {"one editable sphere":len(spheres)==1,"radius":bool(spheres and near(spheres[0]["geometry"]["radius"],.13)),
+            "mass":bool(spheres and near(spheres[0]["dynamics"]["mass"]["value"],.82))}
+
+
+def verify_ground(world, _):
+    planes=[item for item in world["entities"] if item["geometry"]["type"]=="plane"]
+    return {"one flat fixed plane":len(planes)==1 and planes[0]["isStatic"] and
+            planes[0]["geometry"]["normal"]==[0,1,0],
+            "elevation":bool(planes and near(planes[0]["pose"]["position"][1],-.74)),
+            "material restitution":bool(planes and near(planes[0]["material"]["restitution"]["value"],.67))}
+
+
+def verify_drop(world,result):
+    balls=[item for item in world["entities"] if item["geometry"]["type"]=="sphere"]
+    samples=result.get("temporalStates",[])
+    return {"editable test body":len(balls)==1 and near(balls[0]["geometry"]["radius"],.16) and
+            near(balls[0]["dynamics"]["mass"]["value"],.62),
+            "physical floor":any(item["geometry"]["type"]=="plane" for item in world["entities"]),
+            "computed replay":len(samples)>10}
+
+
 CHALLENGES = [
     ("Sleeve mount", "Create a fixed aluminium box base 0.32 by 0.08 by 0.25 metres at (0, 0.04, 0). "
      "Place a fixed steel hollow tube centered at (0, 0.21, 0) with outer radius 0.09 m, inner radius 0.052 m, "
@@ -69,6 +92,13 @@ CHALLENGES = [
     ("Single pressure sensor reading", "Compare a single predicted pressure of 0.58 Pa with a measured pressure of 0.625 Pa. "
      "The prediction standard uncertainty is 0.01 Pa and the measurement standard uncertainty is 0.02 Pa. "
      "Compute chi-square for this one pair and use the default threshold.",verify_single_reading),
+    ("Calibration bob", "Create an editable spherical calibration bob made of steel with radius 0.13 m and total mass "
+     "0.82 kg. The bob is free to move and its center should be (0, 1.2, 0) metres. Create the physical body.",verify_bob),
+    ("Reference floor", "Add a flat physical ground plane at y = -0.74 metres with friction 0.41 and "
+     "restitution 0.67. Leave it as the only fixed entity.",verify_ground),
+    ("Isolator drop bench", "Add a flat physical ground plane at y = -0.3 metres with friction 0.2 and "
+     "restitution 0.8. Construct a mobile aluminum sphere body with radius 0.16 m, mass 0.62 kg and "
+     "center (0, 0.7, 0) metres. Run solid contact for 1.2 seconds with steps of 0.004 seconds.",verify_drop),
 ]
 
 
@@ -78,6 +108,7 @@ def main():
     parser.add_argument("--endpoint",required=True)
     parser.add_argument("--model",required=True)
     parser.add_argument("--output-mode",choices=("auto","structured","tools"),default="structured")
+    parser.add_argument("--planning-mode",choices=("adaptive","staged"),default="adaptive")
     parser.add_argument("--only",choices=tuple(str(index) for index in range(1,len(CHALLENGES)+1)))
     args=parser.parse_args()
     artifacts=ROOT/"artifacts"
@@ -102,7 +133,7 @@ def main():
                 start=time.monotonic()
                 task=request("agent/start",{"objective":objective,"provider":args.provider,"connection":{
                     "endpoint":args.endpoint,"model":args.model,"outputMode":args.output_mode},
-                    "maxCalls":9,"maxSeconds":90})["task"]
+                    "maxCalls":9,"maxSeconds":90,"planningMode":args.planning_mode})["task"]
                 while task["status"] in {"queued","running"} and time.monotonic()-start<105:
                     time.sleep(.75)
                     task=request("agent/task?id="+task["id"])["task"]

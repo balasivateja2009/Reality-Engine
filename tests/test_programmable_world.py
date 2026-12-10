@@ -110,7 +110,7 @@ class TestProgrammableWorld(unittest.TestCase):
         measured=next(item for item in applied["display"]["devices"] if item["id"]=="indicator")
         self.assertAlmostEqual(measured["powerW"], (5.4/10.01)**2*8)
         self.assertLess(applied["display"]["kclMaxResidualAmps"],1e-10)
-        self.assertEqual(len(self.world()["entities"]),5)
+        self.assertEqual(len(self.world()["entities"]),4)
         self.assertEqual(self.call("world/undo",{})["world"],initial)
 
     def test_program_links_computed_results_and_failed_stage_blocks_application(self):
@@ -158,7 +158,7 @@ class TestProgrammableWorld(unittest.TestCase):
         ready=self.settled(next_task)
         self.assertEqual(ready["status"],"ready",ready)
         self.assertEqual(ready["metrics"]["inputTokens"],88)
-        self.assertEqual(len(self.world()["entities"]),1)
+        self.assertEqual(self.world()["entities"],[])
         self.assertNotIn("fake-request-only", (self.directory/"_tasks"/(begun["id"]+".json")).read_text())
         self.call("agent/apply",{"id":begun["id"]})
         self.assertEqual(next(item for item in self.world()["entities"] if item["id"]=="fixture")["pose"]["position"],[1,.2,0])
@@ -361,6 +361,25 @@ class TestProgrammableWorld(unittest.TestCase):
         self.assertEqual(task["attempts"],3)
         self.assertIn("review",{event["kind"] for event in task["events"]})
         self.assertEqual(self.tool_prompts[-1]["last"]["result"]["items"][0]["id"],"a")
+
+    def test_staged_planner_checkpoints_before_resuming_next_operation(self):
+        stages=[{"operation":"bodies","goal":"Create the fixed rigid body"},
+                {"operation":"translate","goal":"Translate it along x"}]
+        self.decisions=[{"operation":"decompose","args":{"stages":stages}},
+                        {"operation":"bodies","args":{"items":[body("fixture",1)]}},
+                        {"operation":"translate","args":{"id":"fixture","delta":[.25,0,0]}}]
+        options={"provider":"ollama","connection":{}}
+        begin=self.call("agent/start",{**options,"objective":"Create a rigid body then translate it in metres",
+                                      "planningMode":"staged","maxCalls":2},202)["task"]
+        paused=self.settled(begin)
+        self.assertEqual(paused["status"],"paused",paused)
+        self.assertEqual(paused["successfulOperations"],1)
+        resume=self.call("agent/resume",{**options,"id":begin["id"]},202)["task"]
+        ready=self.settled(resume)
+        self.assertEqual(ready["status"],"ready",ready)
+        self.assertEqual(ready["attempts"],3)
+        self.call("agent/apply",{"id":ready["id"]})
+        self.assertEqual(self.world()["entities"][0]["pose"]["position"],[1.25,.2,0])
 
     def test_attach_requested_evidence_and_resume_without_losing_it(self):
         self.decisions=[{"operation":"clarify","args":{"question":"Attach your observations."}},

@@ -14,6 +14,7 @@ import sympy as sp
 
 from .composition import prepare_composition
 from .debugger import diagnose_discrepancy
+from .discovery import discover_dynamics
 from .equations import ALLOWED_CONSTS, ALLOWED_FUNCS, check_bounded_expressions, fit_nonlinear_model, parse_safe_expression, solve_ode_system
 from .solvers.multiphysics import solve_ideal_gas, solve_fluid_statics
 from .validation import validate_geometry
@@ -238,6 +239,12 @@ def _fluid(args, _world):
 
 
 CAPABILITIES = {
+    "model.discoverDynamics": Capability(
+        "Discover sparse scalar governing dynamics from a uniformly sampled sensor series and test future observations",
+        obj({"pairs":array(array(number(),2,2),24,500),"unit":NAME,"noiseScale":number(minimum=0)},["pairs","unit"]),
+        obj({"candidate":{"type":"object"},"alternatives":{"type":"array"},"stateScale":number(),
+             "unit":NAME,"holdoutSamples":{"type":"integer"},"holdoutTolerance":number(),"decision":NAME,"scope":{"type":"string"}}),
+        discover_dynamics,("A scalar autonomous equation is assumed. Sparse candidates are limited to a five-term library.",),"inferred"),
     "compare.predictions": Capability(
         "Compare predictions and measurements with standard uncertainties using normalized residuals and chi-square",
         prediction_input(),

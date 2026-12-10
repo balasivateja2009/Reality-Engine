@@ -5,6 +5,7 @@ SHAPES = {
     "box": ("Box or support", {"size": [.3, .3, .3]}),
     "sphere": ("Sphere or load", {"radius": .15}),
     "cylinder": ("Cylinder or shaft", {"radius": .08, "height": .35}),
+    "cone": ("Cone", {"radius": .12, "height": .3}),
     "tube": ("Hollow tube or bushing", {"outerRadius": .11, "innerRadius": .08, "height": .25}),
     "torus": ("Ring or gasket", {"majorRadius": .15, "minorRadius": .03}),
     "spurGear": ("Spur gear", {"teeth": 24, "moduleM": .012, "widthM": .035}),
@@ -13,6 +14,14 @@ SHAPES = {
 
 def validate_shape(geometry):
     kind = geometry.get("type")
+    if kind=="plane":
+        normal=geometry.get("normal")
+        offset=geometry.get("offset",0)
+        if (not isinstance(normal,list) or len(normal)!=3 or
+                not all(type(value) in (float,int) and math.isfinite(value) for value in [*normal,offset]) or
+                math.hypot(*normal)<1e-8):
+            raise ValueError("A plane requires a finite nonzero normal and offset")
+        return
     if kind not in SHAPES:
         raise ValueError("Choose a supported parametric construction shape")
     if kind == "box":

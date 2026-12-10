@@ -1,5 +1,9 @@
 # Reality Engine development state
 
+## Autonomous intelligence and physical realism · December 11, 2026
+
+Personal World uses staged planning, opt-in physical ground, authored restitution and drag, calibrated relative pose reconstruction and scalar governing equation discovery. The local CPU model verified one physical-plane objective. Multi-stage creation remains unreliable. Native Windows execution retains its previous blocker. [Engineering report](ENGINEERING_REPORT.md) · [Requirement matrix](docs/REQUIREMENTS_MATRIX.md)
+
 ## Submission acceptance · December 11, 2026
 
 Tasks waiting for input can resume with newly attached evidence and its studies. Unrelated edits remain grounds for a stale-draft rejection. The planner receives structured prediction results, must explicitly declare uncertainty or record it as unknown, and gets one bounded reconsideration of a clarification after a verified result. The inspector distinguishes sampled extents from full dimensions and links reconstructed objects to source assets. Plot and context layouts were checked at three viewport sizes.

@@ -57,7 +57,7 @@ function namedNumbers(text){
 
 function shapeExtent(geometry){
   const {type,size,radius,height,minorRadius,widthM}=geometry;
-  return ({box:size?.[1]/2,sphere:radius,cylinder:height/2,tube:height/2,torus:minorRadius,
+  return ({box:size?.[1]/2,sphere:radius,cylinder:height/2,cone:height/2,tube:height/2,torus:minorRadius,
     spurGear:widthM/2})[type];
 }
 
@@ -93,6 +93,26 @@ $('add-component').onclick=()=>work(async()=>{
   }));
   notify('');
 });
+
+$('add-ground').onclick=()=>{
+  const surface=context('Add physical ground');
+  const height=field(surface,'Ground elevation (m)',0,'number');
+  const slope=field(surface,'Slope (degrees)',0,'number');
+  const friction=field(surface,'Friction (0–1)',.65,'number');
+  const restitution=field(surface,'Restitution (0–1)',.35,'number');
+  button(surface,'Place ground',()=>work(async()=>{
+    const angle=slope.valueAsNumber*Math.PI/180;
+    if(!Number.isFinite(height.valueAsNumber)||!(Math.abs(angle)<Math.PI/2)||
+       ![friction,restitution].every(input=>input.valueAsNumber>=0&&input.valueAsNumber<=1))
+      throw Error('Use a finite elevation, slope between −90° and 90°, and coefficients from zero to one.');
+    const id='ground_'+crypto.randomUUID().slice(0,12);
+    await change({upsert:{entities:[{id,name:'Physical ground',kind:'surface',isStatic:true,
+      geometry:{type:'plane',normal:[-Math.sin(angle),Math.cos(angle),0],offset:0},
+      pose:{position:[0,height.valueAsNumber,0]},material:{preset:'concrete',friction:friction.valueAsNumber,
+      restitution:restitution.valueAsNumber}}]}});
+    scene.choose(id);
+  }));
+};
 
 $('new-plot').onclick=()=>{
   const surface=context('New plot'),name=field(surface,'Name','');
@@ -282,6 +302,33 @@ function properties(entity){
       await change({upsert:{entities:[{id:entity.id,dynamics:{mass:mass.valueAsNumber}}]}});showObject(entity.id);
     }));
   }
+  if(!locked&&entity.geometry.type!=='pointCloud'){
+    const authored=entity.dynamics.restitutionOverride;
+    const restitution=field(surface,'Restitution override (0–1)',authored??'','number');
+    restitution.min=0;restitution.max=1;
+    const solid=field(surface,'Participates in collisions','','checkbox');
+    solid.checked=entity.collisionEnabled!==false;
+    button(surface,'Update contact properties',()=>work(async()=>{
+      const value=restitution.value===''?null:restitution.valueAsNumber;
+      if(value!==null&&!(value>=0&&value<=1))throw Error('Enter restitution between zero and one.');
+      await change({upsert:{entities:[{id:entity.id,collisionEnabled:solid.checked,dynamics:{restitutionOverride:value}}]}});
+      properties(world.entities.find(item=>item.id===entity.id));
+    }));
+  }
+  if(!locked&&!entity.isStatic){
+    const flow=element('details');flow.append(element('summary','Drag'));
+    const coefficient=field(flow,'Drag coefficient',entity.dynamics.dragCoefficient??0,'number');
+    const area=field(flow,'Reference area (m²)',entity.dynamics.referenceAreaM2??0,'number');
+    const linear=field(flow,'Linear drag (kg/s)',entity.dynamics.linearDrag.value??0,'number');
+    button(flow,'Update drag',()=>work(async()=>{
+      if(![coefficient,area,linear].every(input=>Number.isFinite(input.valueAsNumber)&&input.valueAsNumber>=0))
+        throw Error('Use nonnegative drag coefficients and area.');
+      await change({upsert:{entities:[{id:entity.id,dynamics:{dragCoefficient:coefficient.valueAsNumber,
+        referenceAreaM2:area.valueAsNumber,linearDrag:linear.valueAsNumber}}]}});
+      properties(world.entities.find(item=>item.id===entity.id));
+    }));
+    surface.append(flow);
+  }
   if(!locked){
     button(surface,'Remove',()=>work(async()=>{
       await change({remove:{entities:[entity.id]}});selected=null;view.hidden=true;
@@ -337,7 +384,16 @@ function showResult(value,title='Results'){
     return;
   }
   if(value.evidence){const item=world.evidence.find(e=>e.id===value.evidence.id);if(item)showEvidence(item);return;}
-  if(value.temporalStates){notify('Simulation ready');return;}
+  if(value.temporalStates){
+    if(value.method==='Bullet rigid-body contact'){
+      const panel=context('Solid contact results');
+      fact(panel,'Integration step',precise(value.stepSeconds)+' s');
+      const limitations=element('details');limitations.append(element('summary','Model scope'));
+      for(const item of value.limitations)limitations.append(element('p',item));
+      panel.append(limitations);
+    }
+    notify('Simulation ready');return;
+  }
   const surface=context(title);
   if(value.nodeVoltages)for(const [key,number] of Object.entries(value.nodeVoltages))fact(surface,key,precise(number)+' V');
   if(value.devices)for(const item of value.devices)if(item.type==='LAMP')fact(surface,world.entities.find(e=>e.id===item.entityId)?.name||item.id,precise(item.powerW)+' W');
@@ -387,6 +443,14 @@ function showResult(value,title='Results'){
         }
         surface.append(element('p',result.scope));
       }
+      if(result.candidate?.terms){
+        fact(surface,'Dynamics discovery',result.decision);
+        fact(surface,'State scale',precise(result.stateScale)+' '+result.unit);
+        fact(surface,'Held-out RMSE',precise(result.candidate.holdoutRMSE)+' '+result.unit);
+        for(const [term,weight] of Object.entries(result.candidate.terms))fact(surface,term,precise(weight)+' s⁻¹');
+        if(result.alternatives.length)fact(surface,'Other plausible candidates',String(result.alternatives.length));
+        surface.append(element('p',result.scope));
+      }
       for(const [key,label,unit] of [
         ['holdoutRMSE','Held-out prediction error',''],['gaugePressurePa','Gauge pressure',' Pa'],
         ['buoyantForceN','Buoyant force',' N'],['absolutePressurePa','Pressure',' Pa'],
@@ -423,7 +487,11 @@ function runSystem(){
     const surface=context('What would you like to run?');
     for(const [label,run] of options)button(surface,label,()=>work(run));
   }else if(options.length)work(options[0][1]);
-  else work(async()=>showResult(await command('sim.mechanics',{durationSeconds:4,stepSeconds:.01})));
+  else{
+    const surface=context('Run motion');
+    button(surface,'Solid contact',()=>work(async()=>showResult(await command('sim.solidContact',{durationSeconds:4,stepSeconds:.004}))));
+    button(surface,'Analytic mechanics',()=>work(async()=>showResult(await command('sim.mechanics',{durationSeconds:4,stepSeconds:.01}))));
+  }
 }
 function playRecordedPath(entity){
   scene.result({recordedPath:{entityId:entity.id,times:entity.trajectory.timesSeconds}});
@@ -545,6 +613,22 @@ function compareRecording(record){
   button(surface,'Fit and compare candidates',()=>compare(true));
 }
 
+function discoverRecording(record){
+  const surface=context('Discover scalar dynamics');
+  surface.append(element('p','Use a uniformly sampled recording of one state. The system estimates a sparse rate equation and tests it on the final quarter of the recording.'));
+  const noise=field(surface,'Optional measurement noise ('+record.measurementUnit+')','','number');
+  button(surface,'Discover and review',()=>work(async()=>{
+    if(noise.value!==''&&!(noise.valueAsNumber>=0))throw Error('Use a nonnegative noise scale.');
+    const objective='Discover scalar dynamics in '+record.name;
+    const {task}=await api('agent/start',{objective,program:{schema:'rdbg.program.v1',steps:[{id:'discover',
+      operation:'run_science_graph',args:{schema:'rdbg.science-graph.v1',objective,nodes:[
+        {id:'observations',tool:'evidence.sensor',evidenceIds:[record.studyId],args:{studyId:record.studyId}},
+        {id:'dynamics',tool:'model.discoverDynamics',args:{pairs:{$ref:'observations.pairs'},unit:{$ref:'observations.unit'},
+          ...(noise.value===''?{}:{noiseScale:noise.valueAsNumber})}}]}}]}});
+    showTask(task);
+  }));
+}
+
 function sphereFit(entity){
   const surface=context('Fit sphere');
   const label=field(surface,'Name','Fitted sphere');
@@ -561,21 +645,27 @@ function sphereFit(entity){
 
 function calibratedViews(){
   const surface=context('Reconstruct calibrated views');
-  surface.append(element('p','Attach two to four overlapping images of a stationary scene. Select their metric camera calibration file. Image names must match the file.'));
+  surface.append(element('p','Attach overlapping photos of a stationary scene and choose their calibration file. Use measured camera poses, or two intrinsic calibrations with a measured camera separation for metric reconstruction. Image names must match the file.'));
   const input=field(surface,'Camera calibration file','','file');
   input.accept='.json,application/json';
-  button(surface,'Triangulate and place',()=>work(async()=>{
+  button(surface,'Reconstruct views',()=>work(async()=>{
     const file=input.files[0];
     if(!file||file.size>32000)throw Error('Choose a calibration JSON file up to 32 kB.');
     const calibration=JSON.parse(await file.text());
-    if(calibration.schema!=='rdbg.multiview-calibration.v1'||!Array.isArray(calibration.views))
+    const relative=calibration.schema==='rdbg.relative-calibration.v1';
+    if((!relative&&calibration.schema!=='rdbg.multiview-calibration.v1')||!Array.isArray(calibration.views))
       throw Error('Use a Reality Engine multi-view calibration file.');
     const views=calibration.views.map(({name,...metrics})=>{
       const candidates=world.evidence.filter(item=>item.name===name&&item.mediaType?.startsWith('image/'));
       if(candidates.length!==1)throw Error('Attach exactly one image named '+name);
       return {...metrics,evidenceId:candidates[0].id};
     });
-    const {entityId,result}=await api('evidence/multiview',{views});
+    const {entityId,result}=await api('evidence/multiview',{views,poseMode:relative?'relative':'provided',
+      ...(relative?{baselineM:calibration.baselineM}:{})});
+    if(!entityId){
+      fact(surface,'Relative pose inliers',String(result.relativePoseInliers));
+      surface.append(element('p',result.scope));notify('Relative pose estimated');return;
+    }
     await refresh({frame:true});scene.choose(entityId);
     fact(body,'Matched points',String(result.valid));
     fact(body,'Median reprojection error',precise(result.medianReprojectionPx)+' px');
@@ -624,6 +714,7 @@ function showEvidence(record,index=record.annotations?.frame||0){
     if(world.investigations.some(study=>study.id===record.studyId)){
       button(surface,'Fit a model',()=>fitRecording(record));
       button(surface,'Compare predictions',()=>compareRecording(record));
+      button(surface,'Discover dynamics',()=>discoverRecording(record));
     }
     button(surface,'Describe what to investigate',()=>{
       $('objective-text').value='Use '+record.name+' to investigate ';
@@ -798,7 +889,7 @@ $('objective').onsubmit=e=>{
 };
 function requestPlan(prompt,authorizeHostedRequest){
   work(async()=>{
-    const {task}=await api('agent/start',{objective:prompt,...planner,authorizeHostedRequest,
+    const {task}=await api('agent/start',{objective:prompt,...planner,planningMode:'staged',authorizeHostedRequest,
       evidenceFrames:activeEvidence?[activeEvidence]:[]});
     activeEvidence=null;
     for(const chip of $('attachments').children)chip.setAttribute('aria-pressed','false');
