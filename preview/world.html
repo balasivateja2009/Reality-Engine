@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reality Engine | Field Station</title>
+<link rel="stylesheet" href="./world.css">
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+</head>
+<body>
+<main id="view" aria-label="Interactive research campus"></main>
+<header>
+  <a class="brand" href="./"><b class="mark">◈</b><span>REALITY<strong>ENGINE</strong></span></a>
+  <div class="location"><i></i> <span id="location">ALPINE RESEARCH CAMPUS</span></div>
+  <button id="world-button" aria-controls="tools">World <span>↗</span></button>
+</header>
+<section id="entry">
+  <p class="eyebrow">FIELD STATION / RESEARCH CAMPUS</p>
+  <h1>Reality <em>Engine.</em></h1>
+  <p>Walk into the lab, set an experiment in motion, and study the physics as it unfolds.</p>
+  <button id="enter-empty" class="primary" disabled>Start with an empty world</button>
+  <button id="enter" disabled>Explore campus <span>→</span></button>
+</section>
+<div id="reticle" hidden>+</div>
+<div id="target" hidden></div>
+<aside id="tools" hidden aria-label="Scientific tools">
+  <div class="panel-head"><div><small id="panel-kicker">RESEARCH CAMPUS</small><h2 id="panel-title">World tools</h2></div><button id="close" aria-label="Close tools">✕</button></div>
+  <div id="details"></div>
+  <div id="actions"></div>
+  <output id="result" aria-live="polite"></output>
+</aside>
+<footer>
+  <div id="status" role="status">Connecting to scientific backend…</div>
+  <form id="objective" autocomplete="off">
+    <input id="objective-text" aria-label="Describe an objective for this world" placeholder="What would you like to create or investigate?" required maxlength="4000">
+    <button type="submit" class="primary">Plan</button>
+  </form>
+  <details id="manual-tools">
+  <summary>Tools</summary>
+  <nav id="dock" aria-label="Research tools">
+    <button data-tab="experiment">◉ <span>Experiment</span></button>
+    <button data-tab="studies">⌬ <span>Studies</span></button>
+    <button data-tab="workflows">↳ <span>Workflows</span></button>
+    <button data-tab="inspect">◇ <span>Inspect</span></button>
+    <button data-tab="assistant">✧ <span>Assistant</span></button>
+  </nav>
+  </details>
+</footer>
+<script type="module" src="./world.js"></script>
+</body>
+</html>

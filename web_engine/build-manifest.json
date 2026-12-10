@@ -1,0 +1,97 @@
+{
+  "version": "10.8-dev.1",
+  "assets": {
+    "/app.js": [
+      "src/web/ui/workspace.js",
+      "src/web/ui/evidence.js",
+      "src/web/ui/reports.js",
+      "src/web/ui/investigate.js",
+      "src/web/ui/capture.js",
+      "src/web/ui/actions.js",
+      "src/web/lab.js"
+    ],
+    "/reasoning.js": [
+      {
+        "constants": "models/knowledge-index.json"
+      },
+      "src/web/reasoning.js"
+    ],
+    "/automatic.js": [
+      "src/web/automatic.js"
+    ],
+    "/agent.js": [
+      {
+        "constants": "models/intent-examples.json"
+      },
+      "src/web/agent.js"
+    ],
+    "/local-model-worker.js": [
+      {
+        "constants": "vendor/browser-runtime.json"
+      },
+      "src/web/local-model-worker.js"
+    ],
+    "/local-model.js": [
+      "src/web/local-model.js"
+    ],
+    "/planner.js": [
+      "src/web/planner.js"
+    ],
+    "/request.js": [
+      "src/web/request.js"
+    ],
+    "/request-model.js": {
+      "model": "models/request-model.json",
+      "global": "RDRequestModel"
+    },
+    "/vision.js": [
+      "src/web/vision.js"
+    ],
+    "/vision-model.js": {
+      "model": "models/vision-model.json",
+      "global": "RDFrontalFaceModel",
+      "notice": "vendor/opencv-cascade-NOTICE.txt"
+    },
+    "/workflow.js": [
+      "src/web/workflow.js"
+    ],
+    "/engine.js": [
+      "src/science/image-and-signal.js",
+      "src/science/tables.js",
+      "src/science/expressions-and-solvers.js",
+      "src/science/registry.js",
+      "src/science/evidence.js",
+      "src/science/fitting-and-simulation.js",
+      "src/science/registrations.js",
+      "src/science/table-and-image-tools.js",
+      "src/science/protocol.js",
+      "src/science/adaptive-and-sensor-tools.js",
+      "src/science/stereo-and-tracking.js",
+      "src/science/fusion-and-previews.js",
+      "src/science/multiview.js",
+      "src/science/acquisition.js",
+      "src/science/research.js",
+      "src/science/calibration.js",
+      "src/science/density.js",
+      "src/science/quantities.js",
+      "src/science/world.js",
+      "src/science/circuits.js",
+      "src/science/diagnosis.js",
+      "src/investigation/contracts.js",
+      "src/investigation/graph.js",
+      "src/investigation/engine.js"
+    ],
+    "/styles.css": [
+      "src/web/styles.css"
+    ],
+    "/": [
+      "src/web/index.html"
+    ]
+  },
+  "worker": [
+    "src/worker/http.js",
+    "src/worker/storage.js",
+    "src/worker/providers.js",
+    "src/worker/routes.js"
+  ]
+}

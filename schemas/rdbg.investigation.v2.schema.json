@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reality-engine.local/schemas/rdbg.investigation.v2.schema.json",
+  "title": "Reality Debugger Investigation Record",
+  "type": "object",
+  "required": [
+    "schema",
+    "id",
+    "objective",
+    "nodes",
+    "provenance"
+  ],
+  "properties": {
+    "schema": {
+      "const": "rdbg.investigation.v2"
+    },
+    "id": {
+      "type": "string"
+    },
+    "objective": {
+      "type": "string"
+    },
+    "nodes": {
+      "type": "array"
+    },
+    "hypotheses": {
+      "type": "array"
+    },
+    "verification": {
+      "type": "object"
+    },
+    "provenance": {
+      "type": "object"
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

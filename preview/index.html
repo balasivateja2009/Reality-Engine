@@ -1,0 +1,1101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reality Engine 12.0 — Interactive WebGL2 3D Scientific Universe</title>
+<style>
+:root{
+  --bg:#0B1018;--panel:#151D29;--elev:#202B39;--line:#2B384A;
+  --text:#F1F5F9;--muted:#94A3B8;--accent:#38BDF8;--sci:#2DD4BF;
+  --sel:#60A5FA;--warn:#FBBF24;--err:#F87171;--ok:#34D399;--unk:#64748B;
+  font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+body.light{
+  --bg:#F1F5F9;--panel:#FFFFFF;--elev:#E2E8F0;--line:#CBD5E1;
+  --text:#0F172A;--muted:#475569;--accent:#0284C7;--sci:#0D9488;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);height:100vh;overflow:hidden;user-select:none}
+/* Startup Screen Overlay (Section 2) */
+#startupOverlay{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 35%,rgba(11,16,24,0.62),rgba(11,16,24,0.92));backdrop-filter:blur(6px);transition:opacity .35s}
+#startupOverlay.hidden{opacity:0;pointer-events:none}
+.startup-card{width:min(740px,92vw);background:rgba(21,29,41,0.92);border:1px solid var(--line);border-radius:18px;padding:34px;box-shadow:0 24px 64px rgba(0,0,0,0.55)}
+.startup-title{font-size:32px;font-weight:700;letter-spacing:-0.03em;margin:0}
+.startup-sub{color:var(--muted);margin:6px 0 22px;font-size:14px}
+.startup-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.startup-btn{text-align:left;background:var(--elev);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:4px;transition:border-color .15s,transform .15s}
+.startup-btn:hover{border-color:var(--accent);transform:translateY(-1px)}
+.startup-btn.primary{background:linear-gradient(135deg,#0284C7,#0D9488);border-color:transparent;color:#fff}
+.startup-btn strong{font-size:14px}.startup-btn small{font-size:11.5px;opacity:.82;font-weight:400}
+
+/* Unified Workspace Layout (Section 17) */
+.app{display:grid;grid-template-rows:46px 1fr 48px;height:100vh}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line);gap:8px}
+.topbar .group{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;overflow:hidden}
+.badge{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--warn);color:var(--warn);background:rgba(251,191,36,0.08);white-space:nowrap}
+.badge.ok{border-color:var(--ok);color:var(--ok);background:rgba(52,211,153,0.08)}
+.workspace{display:grid;grid-template-columns:52px 1fr 350px;min-height:0;position:relative}
+.workspace.collapsed-right{grid-template-columns:52px 1fr 0px}
+.leftbar{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:8px 0;gap:6px}
+.tool-btn{width:38px;height:38px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--muted);cursor:pointer;font-size:15px;display:grid;place-items:center}
+.tool-btn:hover,.tool-btn.active{background:var(--elev);color:var(--accent);border-color:var(--line)}
+
+.viewport-wrap{position:relative;overflow:hidden;background:#080C12;min-width:0}
+#glCanvas,#overlayCanvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#overlayCanvas{pointer-events:none}
+.ai-bar{position:absolute;top:10px;left:12px;right:12px;display:flex;gap:6px;z-index:5}
+.ai-bar input{flex:1;background:rgba(21,29,41,0.92);border:1px solid var(--line);color:var(--text);padding:9px 12px;border-radius:10px;font-size:13.5px}
+.legend{position:absolute;bottom:10px;left:12px;background:rgba(11,16,24,0.82);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:11px;display:flex;gap:10px;flex-wrap:wrap;pointer-events:none}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+
+.inspector{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;user-select:text}
+.workspace.collapsed-right .inspector{display:none}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.tabs button{padding:6px 4px;font-size:11.5px;background:var(--elev);color:var(--muted);border:1px solid var(--line);border-radius:7px;cursor:pointer}
+.tabs button.active{background:var(--accent);color:#0B1018;border-color:var(--accent);font-weight:700}
+.sec-card{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:7px}
+.sec-card h4{margin:0;font-size:12.5px;color:var(--accent);text-transform:uppercase;letter-spacing:.04em}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+button.btn{background:var(--accent);color:#0B1018;border:0;border-radius:7px;padding:6px 10px;font-weight:650;font-size:12px;cursor:pointer}
+button.btn.sec{background:var(--elev);color:var(--text);border:1px solid var(--line)}
+button.btn.sec:hover{border-color:var(--accent)}
+button.btn.sci{background:var(--sci);color:#0B1018}
+input[type=number],input[type=text],select,textarea{width:100%;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:6px;padding:5px 7px;font:12px monospace}
+label.field{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--muted);flex:1;min-width:85px}
+.hier-item{display:flex;justify-content:space-between;align-items:center;padding:5px 8px;border-radius:6px;background:var(--panel);border:1px solid transparent;cursor:pointer;font-size:12px}
+.hier-item.selected{border-color:var(--sel);background:rgba(96,165,250,0.12)}
+.ep-tag{font-size:10px;padding:1px 5px;border-radius:4px;background:var(--elev);color:var(--muted)}
+.ep-tag.measured{color:var(--ok)}.ep-tag.unknown{color:var(--warn)}
+pre{margin:0;font:11px/1.45 monospace;white-space:pre-wrap;color:#CBD5E1;max-height:175px;overflow:auto}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.metric{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px}
+.metric small{display:block;color:var(--muted);font-size:10.5px}.metric strong{font-size:13px;font-family:monospace}
+
+.timeline{display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--panel);border-top:1px solid var(--line)}
+.timeline input[type=range]{flex:1;accent-color:var(--accent)}
+.mono{font-family:monospace;font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<!-- Polished Minimal Startup Screen (Section 2) -->
+<div id="startupOverlay">
+  <div class="startup-card">
+    <div class="row" style="justify-content:space-between;margin-bottom:4px">
+      <h1 class="startup-title">Reality Engine <span style="color:var(--accent);font-weight:400">12.0</span></h1>
+      <span class="badge">WebGL2 Interactive 3D Preview · Full UE5.4+ C++ in /unreal</span>
+    </div>
+    <p class="startup-sub">Enter an editable, scientifically governed 3D universe. Deterministic physics, MNA circuits, geometric optics, reconstruction &amp; AI orchestration.</p>
+    <div class="startup-grid">
+      <button class="startup-btn primary" data-enter="modern_lab"><strong>Enter Reality</strong><small>Modern Scientific Sandbox with Vacuum Chamber &amp; Pendulum</small></button>
+      <button class="startup-btn" data-enter="empty_grid"><strong>Create New Reality</strong><small>Clean infinite-grid scientific workspace</small></button>
+      <button class="startup-btn" data-enter="recon"><strong>Reconstruct Reality</strong><small>OpenCV video tracking, stereo &amp; geometric validation</small></button>
+      <button class="startup-btn" data-enter="electrical_lab"><strong>Electrical Laboratory</strong><small>3D workbench, 2D schematic &amp; MNA DC/AC/Transient</small></button>
+      <button class="startup-btn" data-enter="optical_lab"><strong>Optical Bench Lab</strong><small>Laser source, thin lenses, screen &amp; ABCD ray tracer</small></button>
+      <button class="startup-btn" data-enter="space"><strong>Orbital Space Sandbox</strong><small>Zero-G N-body Newtonian planetary dynamics</small></button>
+      <button class="startup-btn" data-enter="lunar"><strong>Lunar Surface Lab</strong><small>Low-gravity vacuum environment (g = 1.62 m/s²)</small></button>
+      <button class="startup-btn" data-enter="workshop"><strong>Mechanics Workshop</strong><small>Rigid-body collisions, momentum &amp; restitution</small></button>
+    </div>
+  </div>
+</div>
+
+<!-- Main Unified 3D Workspace (Section 17) -->
+<div class="app">
+  <header class="topbar">
+    <div class="group">
+      <button class="btn sec" id="btnHome" title="Startup Screen">☰ Menu</button>
+      <strong id="worldTitle" style="font-size:13.5px">Modern Scientific Sandbox</strong>
+      <span id="backendBadge" class="badge">Offline WebGL2 Core</span>
+    </div>
+    <div class="group">
+      <select id="tplSelect" style="width:155px" title="Switch World Template">
+        <option value="modern_lab">Modern Lab</option>
+        <option value="empty_grid">Infinite Grid</option>
+        <option value="outdoor">Outdoor Proving Ground</option>
+        <option value="workshop">Mechanics Workshop</option>
+        <option value="electrical_lab">Electrical Lab</option>
+        <option value="optical_lab">Optical Bench Lab</option>
+        <option value="space">Space (N-Body)</option>
+        <option value="lunar">Lunar Surface</option>
+      </select>
+      <button class="btn sec" id="btnUndo" title="Undo (Ctrl+Z)">↶ Undo</button>
+      <button class="btn sec" id="btnRedo" title="Redo (Ctrl+Y)">↷ Redo</button>
+      <button class="btn sec" id="btnSaveJson" title="Save World JSON">Save</button>
+      <button class="btn sec" id="btnTheme" title="Toggle Dark/Light Theme">◐</button>
+      <button class="btn sec" id="btnToggleRight" title="Toggle Inspector">Panels</button>
+    </div>
+  </header>
+
+  <div class="workspace" id="workspaceGrid">
+    <!-- Left Toolbar (Section 17) -->
+    <nav class="leftbar" aria-label="World Tools">
+      <button class="tool-btn active" data-tool="select" title="Select / Inspect (Click 3D Object)">↖</button>
+      <button class="tool-btn" data-tool="add_sphere" title="Create Sphere">●</button>
+      <button class="tool-btn" data-tool="add_box" title="Create Box">■</button>
+      <button class="tool-btn" data-tool="add_pendulum" title="Add Pendulum">⟁</button>
+      <button class="tool-btn" data-tool="overlays" title="Toggle Scientific Vector Overlays">↗</button>
+      <button class="tool-btn" data-tool="camera_mode" title="Switch Orbit / Free-Flight (WASD)">🎥</button>
+      <button class="tool-btn" data-tool="branch" title="Branch Experiment (Lunar Gravity)">⎇</button>
+      <button class="tool-btn" data-tool="delete" title="Delete Selected Entity">✕</button>
+    </nav>
+
+    <!-- Central Interactive WebGL2 3D Viewport -->
+    <div class="viewport-wrap">
+      <canvas id="glCanvas"></canvas>
+      <canvas id="overlayCanvas"></canvas>
+      <div class="ai-bar">
+        <input id="aiInput" placeholder="AI World Command: 'create three pendulums', 'build an optical bench', 'double mass', 'branch with lunar gravity', 'set moon gravity'"/>
+        <button class="btn" id="btnAiRun">Execute</button>
+      </div>
+      <div class="legend" id="overlayLegend">
+        <span><i class="dot" style="background:#38BDF8"></i>Velocity (m/s)</span>
+        <span><i class="dot" style="background:#FBBF24"></i>Accel (m/s²)</span>
+        <span><i class="dot" style="background:#FB923C"></i>Force (N)</span>
+        <span><i class="dot" style="background:#2DD4BF"></i>Sim Path</span>
+        <span><i class="dot" style="background:#F87171"></i>Optical Rays</span>
+        <span style="color:var(--muted)">Drag: Orbit · Scroll: Zoom · WASD/QE: Fly · Click: Select</span>
+      </div>
+    </div>
+
+    <!-- Right Contextual Inspector -->
+    <aside class="inspector">
+      <div class="tabs">
+        <button class="active" data-tab="world">World</button>
+        <button data-tab="labs">Labs</button>
+        <button data-tab="recon">Reconstruct</button>
+        <button data-tab="debug">Debugger</button>
+      </div>
+
+      <!-- TAB 1: WORLD, HIERARCHY, PROPERTY & ENVIRONMENT INSPECTOR -->
+      <div id="panel-world" style="display:flex;flex-direction:column;gap:8px">
+        <div class="sec-card">
+          <h4>World Hierarchy</h4>
+          <div id="hierarchyList" style="display:flex;flex-direction:column;gap:4px;max-height:145px;overflow:auto"></div>
+        </div>
+        <div class="sec-card" id="propCard">
+          <h4>Selected Object Properties</h4>
+          <div id="selectedProps" class="muted">Click any 3D object or hierarchy item to inspect &amp; edit.</div>
+        </div>
+        <div class="sec-card">
+          <h4>Environment &amp; Experiment Branches</h4>
+          <div class="row">
+            <label class="field">Gravity Y (m/s²)<input id="envGravY" type="number" step="0.5" value="-9.80665"></label>
+            <label class="field">Duration (s)<input id="simDur" type="number" step="0.5" value="4"></label>
+          </div>
+          <div class="row">
+            <button class="btn" id="btnSimulate" style="flex:1">Run RK4 Solver</button>
+            <button class="btn sci" id="btnBranchMoon" title="Compare current world against Lunar Gravity">Branch Moon</button>
+          </div>
+          <div class="row">
+            <button class="btn sec" id="btnExportUE" style="flex:1">Export Unreal Adapter</button>
+            <button class="btn sec" id="btnExportCsv" style="flex:1">Export CSV</button>
+          </div>
+          <pre id="simDiag"></pre>
+        </div>
+      </div>
+
+      <!-- TAB 2: VIRTUAL LABORATORIES (CIRCUIT LAB + OPTICAL BENCH) -->
+      <div id="panel-labs" style="display:none;flex-direction:column;gap:8px">
+        <div class="sec-card">
+          <h4>Electrical Circuit Lab (MNA Solver)</h4>
+          <textarea id="netlistBox" rows="6"></textarea>
+          <div class="row">
+            <button class="btn" id="btnCircuitDC">Solve DC</button>
+            <button class="btn sec" id="btnCircuitTran">Transient RC</button>
+            <button class="btn sec" id="btnCircuitSync3D">Sync 3D</button>
+          </div>
+          <canvas id="circuitCanvas" width="300" height="120" style="width:100%;background:var(--panel);border-radius:6px"></canvas>
+          <pre id="circuitOut"></pre>
+        </div>
+        <div class="sec-card">
+          <h4>Optical Bench Lab (ABCD Ray Tracer)</h4>
+          <div class="row">
+            <label class="field">Lens Focal f (m)<input id="optFocal" type="number" step="0.05" value="0.40"></label>
+            <label class="field">Lens X (m)<input id="optLensX" type="number" step="0.1" value="-0.30"></label>
+          </div>
+          <button class="btn sci" id="btnTraceOptics">Trace Optical Bench → 3D</button>
+          <pre id="opticsOut"></pre>
+        </div>
+      </div>
+
+      <!-- TAB 3: REALITY RECONSTRUCTION & GEOMETRIC VALIDATION -->
+      <div id="panel-recon" style="display:none;flex-direction:column;gap:8px">
+        <div class="sec-card">
+          <h4>OpenCV Dynamic Video Tracking</h4>
+          <span class="muted">Requires local backend (<code>python scripts/run_backend.py</code>). Uncalibrated video stays in pixels unless scale is supplied.</span>
+          <input id="videoInput" type="file" accept="video/*">
+          <div class="row">
+            <label class="field">Scale m/px (optional)<input id="videoMpp" type="number" step="0.001" placeholder="uncalibrated"></label>
+            <button class="btn" id="btnTrackVideo">Track → 3D</button>
+          </div>
+        </div>
+        <div class="sec-card">
+          <h4>Geometric Validation (Chamfer · Hausdorff · GUM)</h4>
+          <textarea id="srcCloud" rows="2" placeholder="Reconstructed [[x,y,z],...]"></textarea>
+          <textarea id="refCloud" rows="2" placeholder="Reference [[x,y,z],...]"></textarea>
+          <div class="row">
+            <label class="field">Instrument Std Err<input id="instErr" type="number" step="0.001" value="0.005"></label>
+            <button class="btn sci" id="btnValGeom">Validate Clouds</button>
+          </div>
+          <div class="metrics" id="geomMetrics"></div>
+          <pre id="reconOut"></pre>
+        </div>
+      </div>
+
+      <!-- TAB 4: REALITY DEBUGGER -->
+      <div id="panel-debug" style="display:none;flex-direction:column;gap:8px">
+        <div class="sec-card">
+          <h4>Reality Debugger · Discrepancy Analysis</h4>
+          <span class="muted">Supply measured <code>t,y</code> CSV rows to test competing discrepancy hypotheses against the active world simulation.</span>
+          <textarea id="obsCsv" rows="6" placeholder="0.0, 2.2&#10;0.1, 2.15&#10;..."></textarea>
+          <button class="btn" id="btnDiagnose">Diagnose Discrepancy</button>
+          <pre id="diagOut"></pre>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Bottom Scientific Timeline (Section 14 & 17) -->
+  <footer class="timeline">
+    <button class="btn" id="btnPlay">Pause</button>
+    <button class="btn sec" id="btnStep" title="Single Step">Step ▸|</button>
+    <button class="btn sec" id="btnReset">Reset</button>
+    <select id="timeScale" style="width:72px" title="Playback Speed"><option value="0.25">0.25x</option><option value="1" selected>1x</option><option value="2">2x</option></select>
+    <input id="timeScrub" type="range" min="0" max="0" value="0">
+    <span id="telemetry" class="mono">t = 0.000 s | E = 0.00 J</span>
+  </footer>
+</div>
+
+<script>
+/* ============================================================================
+ * Reality Engine 12.0 — Native WebGL2 3D PBR-Lit Renderer & Scientific Sandbox
+ * Zero external CDN dependencies; works offline & syncs with Python backend.
+ * ============================================================================ */
+const glCanvas = document.getElementById('glCanvas');
+const ovCanvas = document.getElementById('overlayCanvas');
+const ov = ovCanvas.getContext('2d');
+const gl = glCanvas.getContext('webgl2', { antialias: true, alpha: false });
+
+// --- Minimal Matrix Math ---
+const M4 = {
+  ident: () => new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]),
+  mul(a, b) {
+    const o = new Float32Array(16);
+    for (let c=0;c<4;c++) for (let r=0;r<4;r++)
+      o[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
+    return o;
+  },
+  persp(fovRad, aspect, near, far) {
+    const f = 1 / Math.tan(fovRad / 2), nf = 1 / (near - far);
+    return new Float32Array([f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0]);
+  },
+  lookAt(eye, ctr, up) {
+    const sub = (a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+    const norm = v=>{ const l=Math.hypot(...v)||1; return v.map(x=>x/l); };
+    const cross = (a,b)=>[a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+    const dot = (a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+    const z = norm(sub(eye, ctr)), x = norm(cross(up, z)), y = cross(z, x);
+    return new Float32Array([
+      x[0], y[0], z[0], 0,
+      x[1], y[1], z[1], 0,
+      x[2], y[2], z[2], 0,
+      -dot(x,eye), -dot(y,eye), -dot(z,eye), 1
+    ]);
+  },
+  trs(pos, scale) {
+    return new Float32Array([scale[0],0,0,0, 0,scale[1],0,0, 0,0,scale[2],0, pos[0],pos[1],pos[2],1]);
+  }
+};
+
+// --- WebGL2 PBR-Inspired Shader Setup ---
+let prog = null, meshes = {};
+function initGL() {
+  if (!gl) return;
+  const vs = `#version 300 es
+  layout(location=0) in vec3 aPos;
+  layout(location=1) in vec3 aNorm;
+  uniform mat4 uMVP, uModel;
+  out vec3 vNorm, vWorld;
+  void main(){
+    vec4 wp = uModel * vec4(aPos, 1.0);
+    vWorld = wp.xyz;
+    vNorm = normalize(mat3(uModel) * aNorm);
+    gl_Position = uMVP * vec4(aPos, 1.0);
+  }`;
+  const fs = `#version 300 es
+  precision highp float;
+  in vec3 vNorm, vWorld;
+  uniform vec3 uColor, uCamPos, uLightDir;
+  uniform float uMetal, uRough, uAlpha, uSelected;
+  out vec4 outCol;
+  void main(){
+    vec3 N = normalize(vNorm);
+    vec3 L = normalize(uLightDir);
+    vec3 V = normalize(uCamPos - vWorld);
+    vec3 H = normalize(L + V);
+    float diff = max(dot(N, L), 0.0);
+    float hemi = 0.5 * N.y + 0.5;
+    vec3 skyAmb = mix(vec3(0.08,0.10,0.14), vec3(0.26,0.34,0.46), hemi);
+    float shin = mix(128.0, 6.0, clamp(uRough, 0.04, 1.0));
+    float spec = pow(max(dot(N, H), 0.0), shin) * mix(0.25, 1.2, uMetal);
+    vec3 col = uColor * (skyAmb + 0.85 * diff) + mix(vec3(1.0), uColor, uMetal) * spec;
+    if (uSelected > 0.5) {
+      float rim = pow(1.0 - max(dot(N, V), 0.0), 2.5);
+      col += vec3(0.38, 0.65, 0.98) * (0.25 + 0.75 * rim);
+    }
+    outCol = vec4(col, uAlpha);
+  }`;
+  const compile = (type, src) => {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  };
+  prog = gl.createProgram();
+  gl.attachShader(prog, compile(gl.VERTEX_SHADER, vs));
+  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(prog);
+
+  const mkMesh = (pos, norm, idx) => {
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    const pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    const nb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(norm), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+    return { vao, count: idx.length };
+  };
+
+  // Unit Sphere
+  { const p=[], n=[], ix=[], R=16, S=24;
+    for(let r=0;r<=R;r++){ const ph=Math.PI*r/R; for(let s=0;s<=S;s++){ const th=2*Math.PI*s/S; const x=Math.sin(ph)*Math.cos(th), y=Math.cos(ph), z=Math.sin(ph)*Math.sin(th); p.push(x,y,z); n.push(x,y,z); } }
+    for(let r=0;r<R;r++) for(let s=0;s<S;s++){ const i0=r*(S+1)+s, i1=i0+1, i2=i0+S+1, i3=i2+1; ix.push(i0,i1,i2, i1,i3,i2); }
+    meshes.sphere = mkMesh(p, n, ix);
+  }
+  // Unit Box (per-face normals)
+  { const faces=[
+      [[0,0,1],[[-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]]],
+      [[0,0,-1],[[.5,-.5,-.5],[-.5,-.5,-.5],[-.5,.5,-.5],[.5,.5,-.5]]],
+      [[0,1,0],[[-.5,.5,.5],[.5,.5,.5],[.5,.5,-.5],[-.5,.5,-.5]]],
+      [[0,-1,0],[[-.5,-.5,-.5],[.5,-.5,-.5],[.5,-.5,.5],[-.5,-.5,.5]]],
+      [[1,0,0],[[.5,-.5,.5],[.5,-.5,-.5],[.5,.5,-.5],[.5,.5,.5]]],
+      [[-1,0,0],[[-.5,-.5,-.5],[-.5,-.5,.5],[-.5,.5,.5],[-.5,.5,-.5]]]
+    ], p=[], n=[], ix=[];
+    faces.forEach(([nm, vs], fi) => { vs.forEach(v=>{p.push(...v); n.push(...nm);}); const b=fi*4; ix.push(b,b+1,b+2, b,b+2,b+3); });
+    meshes.box = mkMesh(p, n, ix);
+  }
+  // Unit Cylinder (Y-axis)
+  { const p=[], n=[], ix=[], S=24;
+    for(let s=0;s<=S;s++){ const a=2*Math.PI*s/S, c=Math.cos(a), sn=Math.sin(a); p.push(c,-.5,sn, c,.5,sn); n.push(c,0,sn, c,0,sn); }
+    for(let s=0;s<S;s++){ const b=s*2; ix.push(b,b+2,b+1, b+1,b+2,b+3); }
+    meshes.cylinder = mkMesh(p, n, ix);
+  }
+}
+initGL();
+
+// --- State & Camera ---
+let camYaw = 0.55, camPitch = 0.35, camDist = 9.5, camTarget = [0, 1.2, 0];
+let dragMode = false, lx = 0, ly = 0, keysDown = new Set();
+let world = null, sim = null, branchSim = null, opticalRays = [], selectedId = null;
+let playing = true, frameIdx = 0, showOverlays = true, backendLive = false;
+let undoStack = [], redoStack = [], lastViewProj = M4.ident();
+
+function hexToRgb(hex) {
+  const m = String(hex || '#38BDF8').replace('#', '');
+  const v = parseInt(m.length === 3 ? m.split('').map(c=>c+c).join('') : m, 16);
+  return [((v>>16)&255)/255, ((v>>8)&255)/255, (v&255)/255];
+}
+
+function resize() {
+  const w = glCanvas.clientWidth, h = glCanvas.clientHeight;
+  glCanvas.width = ovCanvas.width = Math.max(1, w);
+  glCanvas.height = ovCanvas.height = Math.max(1, h);
+  if (gl) gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+}
+window.addEventListener('resize', resize); resize();
+
+// Camera Orbit + Free-Flight WASD/QE + Raycast Click Selection
+glCanvas.addEventListener('mousedown', e => { dragMode = true; lx = e.clientX; ly = e.clientY; glCanvas.dataset.moved = '0'; });
+window.addEventListener('mouseup', e => {
+  if (dragMode && glCanvas.dataset.moved === '0') pickEntityAt(e.clientX, e.clientY);
+  dragMode = false;
+});
+window.addEventListener('mousemove', e => {
+  if (!dragMode) return;
+  if (Math.hypot(e.clientX - lx, e.clientY - ly) > 2) glCanvas.dataset.moved = '1';
+  camYaw += (e.clientX - lx) * 0.007;
+  camPitch = Math.max(-1.4, Math.min(1.4, camPitch + (e.clientY - ly) * 0.007));
+  lx = e.clientX; ly = e.clientY;
+});
+glCanvas.addEventListener('wheel', e => { camDist = Math.max(1.8, Math.min(55, camDist + e.deltaY * 0.01)); });
+window.addEventListener('keydown', e => {
+  if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') return;
+  keysDown.add(e.key.toLowerCase());
+  if (e.key === 'p') document.getElementById('btnPlay').click();
+  if (e.key === 'o') { showOverlays = !showOverlays; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') document.getElementById('btnUndo').click();
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') document.getElementById('btnRedo').click();
+});
+window.addEventListener('keyup', e => keysDown.delete(e.key.toLowerCase()));
+
+function getCamPos() {
+  return [
+    camTarget[0] + camDist * Math.cos(camPitch) * Math.sin(camYaw),
+    camTarget[1] + camDist * Math.sin(camPitch),
+    camTarget[2] + camDist * Math.cos(camPitch) * Math.cos(camYaw)
+  ];
+}
+
+function projectToScreen(pt) {
+  const m = lastViewProj;
+  const x = m[0]*pt[0] + m[4]*pt[1] + m[8]*pt[2] + m[12];
+  const y = m[1]*pt[0] + m[5]*pt[1] + m[9]*pt[2] + m[13];
+  const w = m[3]*pt[0] + m[7]*pt[1] + m[11]*pt[2] + m[15];
+  if (w <= 0.05) return null;
+  return [(x / w * 0.5 + 0.5) * ovCanvas.width, (1 - (y / w * 0.5 + 0.5)) * ovCanvas.height, w];
+}
+
+function pickEntityAt(clientX, clientY) {
+  if (!world || !sim) return;
+  const rect = glCanvas.getBoundingClientRect();
+  const px = clientX - rect.left, py = clientY - rect.top;
+  const st = sim.states[Math.floor(frameIdx)] || sim.states[0];
+  const posMap = Object.fromEntries(st.entities.map(e => [e.id, e.p]));
+  let best = null, bestD = 32;
+  for (const e of world.entities) {
+    if (e.geometry.type === 'plane') continue;
+    const sp = projectToScreen(posMap[e.id] || e.pose.position);
+    if (!sp) continue;
+    const d = Math.hypot(sp[0] - px, sp[1] - py);
+    if (d < bestD) { bestD = d; best = e.id; }
+  }
+  selectedId = best;
+  renderHierarchyAndInspector();
+}
+
+// --- Built-in Deterministic Templates & RK4 Multi-Body Solver (Offline Mirror of Backend) ---
+function templateWorld(name) {
+  const floor = {id:'ground', name:'Laboratory Floor', kind:'surface', isStatic:true, geometry:{type:'plane',normal:[0,1,0],offset:0}, pose:{position:[0,0,0]}, dynamics:{mass:null,velocity:[0,0,0]}, material:{color:'#334155',restitution:0.6,metallic:0.05,roughness:0.88}, epistemic:'assumed'};
+  if (name === 'empty_grid') return { schema:'rdbg.scene.v3', name:'Infinite Grid Workspace', template:name, environment:{gravity:[0,-9.80665,0]}, physicalLaws:{nBodyGravity:false}, regions:[], entities:[floor], constraints:[], opticalElements:[] };
+  if (name === 'space') return {
+    schema:'rdbg.scene.v3', name:'Orbital Space Sandbox', template:name, environment:{gravity:[0,0,0]}, physicalLaws:{nBodyGravity:true,G:1.0}, regions:[],
+    entities:[
+      {id:'star_1',name:'Central Star',kind:'celestial',isStatic:false,geometry:{type:'sphere',radius:0.55},pose:{position:[0,0,0]},dynamics:{mass:50,velocity:[0,0,0]},material:{color:'#FBBF24',metallic:0.1,roughness:0.2},epistemic:'assumed'},
+      {id:'planet_1',name:'Inner Planet',kind:'celestial',isStatic:false,geometry:{type:'sphere',radius:0.22},pose:{position:[3.5,0,0]},dynamics:{mass:0.5,velocity:[0,0,Math.sqrt(50/3.5)]},material:{color:'#38BDF8',metallic:0.2,roughness:0.4},epistemic:'assumed'},
+      {id:'planet_2',name:'Outer Planet',kind:'celestial',isStatic:false,geometry:{type:'sphere',radius:0.28},pose:{position:[6.0,0,0]},dynamics:{mass:1.0,velocity:[0,0,Math.sqrt(50/6.0)]},material:{color:'#2DD4BF',metallic:0.2,roughness:0.4},epistemic:'assumed'}
+    ], constraints:[], opticalElements:[]
+  };
+  if (name === 'lunar') return {
+    schema:'rdbg.scene.v3', name:'Lunar Surface Lab (g=1.62 m/s²)', template:name, environment:{gravity:[0,-1.62,0]}, physicalLaws:{nBodyGravity:false}, regions:[],
+    entities:[
+      {...floor, name:'Lunar Regolith', material:{color:'#475569',restitution:0.4,metallic:0,roughness:0.95}},
+      {id:'hammer',name:'Steel Hammer',kind:'rigidBody',isStatic:false,geometry:{type:'box',size:[0.35,0.2,0.2]},pose:{position:[-0.9,3.5,0]},dynamics:{mass:1.32,velocity:[0,0,0]},material:{color:'#94A3B8',metallic:0.9,roughness:0.3},epistemic:'assumed'},
+      {id:'mass_b',name:'Ceramic Sphere',kind:'rigidBody',isStatic:false,geometry:{type:'sphere',radius:0.15},pose:{position:[0.9,3.5,0]},dynamics:{mass:0.05,velocity:[0,0,0]},material:{color:'#E2E8F0',metallic:0.05,roughness:0.35},epistemic:'assumed'}
+    ], constraints:[], opticalElements:[]
+  };
+  if (name === 'workshop') return {
+    schema:'rdbg.scene.v3', name:'Engineering Mechanics Workshop', template:name, environment:{gravity:[0,-9.80665,0]}, physicalLaws:{nBodyGravity:false}, regions:[],
+    entities:[
+      floor,
+      {id:'ball_a',name:'Steel Sphere A',kind:'rigidBody',isStatic:false,geometry:{type:'sphere',radius:0.25},pose:{position:[-2.2,0.25,0]},dynamics:{mass:2.0,velocity:[3.4,0,0]},material:{color:'#94A3B8',metallic:0.9,roughness:0.25,restitution:0.9},epistemic:'assumed'},
+      {id:'ball_b',name:'Teal Sphere B',kind:'rigidBody',isStatic:false,geometry:{type:'sphere',radius:0.25},pose:{position:[0.4,0.25,0]},dynamics:{mass:1.0,velocity:[0,0,0]},material:{color:'#2DD4BF',metallic:0.2,roughness:0.4,restitution:0.9},epistemic:'assumed'}
+    ], constraints:[], opticalElements:[]
+  };
+  if (name === 'electrical_lab') return {
+    schema:'rdbg.scene.v3', name:'3D Electrical Laboratory', template:name, environment:{gravity:[0,-9.80665,0]}, physicalLaws:{nBodyGravity:false}, regions:[],
+    entities:[
+      floor,
+      {id:'workbench',name:'Workbench',kind:'surface',isStatic:true,geometry:{type:'box',size:[2.8,0.1,1.4]},pose:{position:[0,0.85,0]},dynamics:{mass:null,velocity:[0,0,0]},material:{color:'#854D0E',metallic:0,roughness:0.75},epistemic:'assumed'},
+      {id:'breadboard',name:'Breadboard',kind:'circuit',isStatic:true,geometry:{type:'box',size:[0.9,0.05,0.45]},pose:{position:[0,0.93,0]},dynamics:{mass:null,velocity:[0,0,0]},material:{color:'#E2E8F0',metallic:0,roughness:0.4},epistemic:'assumed'},
+      {id:'vsrc',name:'DC Supply V1',kind:'circuit',isStatic:true,geometry:{type:'box',size:[0.35,0.25,0.25]},pose:{position:[-0.95,1.02,0]},dynamics:{mass:null,velocity:[0,0,0]},material:{color:'#F87171',metallic:0.4,roughness:0.4},epistemic:'assumed'},
+      {id:'scope',name:'Oscilloscope',kind:'instrument',isStatic:true,geometry:{type:'box',size:[0.45,0.3,0.3]},pose:{position:[0.95,1.05,0]},dynamics:{mass:null,velocity:[0,0,0]},material:{color:'#38BDF8',metallic:0.5,roughness:0.35},epistemic:'assumed'}
+    ], constraints:[], opticalElements:[]
+  };
+  if (name === 'optical_lab') return {
+    schema:'rdbg.scene.v3', name:'3D Optical Bench Lab', template:name, environment:{gravity:[0,-9.80665,0]}, physicalLaws:{nBodyGravity:false}, regions:[],
+    entities:[
+      floor,
+      {id:'rail',name:'Optical Rail',kind:'surface',isStatic:true,geometry:{type:'box',size:[3.2,0.1,0.35]},pose:{position:[0,0.85,0]},dynamics:{mass:null,velocity:[0,0,0]},material:{color:'#64748B',metallic:0.85,roughness:0.3},epistemic:'assumed'},
+      {id:'laser_1',name:'He-Ne Laser',kind:'optical',isStatic:true,geometry:{type:'cylinder',radius:0.06,height:0.3},pose:{position:[-1.2,1.05,0]},dynamics:{mass:null,velocity:[0,0,0]},material:{color:'#F87171',metallic:0.7,roughness:0.3},epistemic:'assumed'},
+      {id:'lens_1',name:'Convex Lens (f=0.4m)',kind:'optical',isStatic:true,geometry:{type:'cylinder',radius:0.18,height:0.04},pose:{position:[-0.3,1.05,0]},dynamics:{mass:null,velocity:[0,0,0]},material:{color:'#BAE6FD',metallic:0.1,roughness:0.08,opacity:0.45},epistemic:'assumed'},
+      {id:'screen_1',name:'Detector Screen',kind:'optical',isStatic:true,geometry:{type:'box',size:[0.05,0.55,0.55]},pose:{position:[1.0,1.05,0]},dynamics:{mass:null,velocity:[0,0,0]},material:{color:'#E2E8F0',metallic:0.0,roughness:0.6},epistemic:'assumed'}
+    ], constraints:[], opticalElements:[
+      {id:'laser_1',type:'source',x:-1.2,y:0.08,angleDeg:0},
+      {id:'lens_1',type:'thin_lens',x:-0.3,focalLengthM:0.4,apertureRadiusM:0.18},
+      {id:'screen_1',type:'screen',x:1.0}
+    ]
+  };
+  if (name === 'outdoor') return {
+    schema:'rdbg.scene.v3', name:'Outdoor Proving Ground', template:name, environment:{gravity:[0,-9.80665,0]}, physicalLaws:{nBodyGravity:false}, regions:[],
+    entities:[
+      {...floor, name:'Outdoor Terrain', material:{color:'#2F4538',restitution:0.55,metallic:0,roughness:0.9}},
+      {id:'proj_1',name:'Test Projectile',kind:'rigidBody',isStatic:false,geometry:{type:'sphere',radius:0.2},pose:{position:[-3,0.5,0]},dynamics:{mass:1.5,velocity:[6.5,8.5,0],linearDrag:0.05},material:{color:'#38BDF8',metallic:0.7,roughness:0.3,restitution:0.72},epistemic:'assumed'}
+    ], constraints:[], opticalElements:[]
+  };
+  // Default modern_lab
+  return {
+    schema:'rdbg.scene.v3', name:'Modern Scientific Sandbox', template:'modern_lab', environment:{gravity:[0,-9.80665,0]}, physicalLaws:{nBodyGravity:false},
+    regions:[{id:'vac_1',name:'Vacuum Chamber',boundsMin:[1.8,0,-1.0],boundsMax:[3.6,2.6,1.0],color:'#38BDF8'}],
+    entities:[
+      floor,
+      {id:'pivot_1',name:'Pendulum Pivot',kind:'surface',isStatic:true,geometry:{type:'sphere',radius:0.08},pose:{position:[-1.2,2.8,0]},dynamics:{mass:null,velocity:[0,0,0]},material:{color:'#94A3B8',metallic:0.85,roughness:0.3},epistemic:'assumed'},
+      {id:'bob_1',name:'Copper Pendulum Bob',kind:'pendulum',isStatic:false,geometry:{type:'sphere',radius:0.18},pose:{position:[-1.2+1.6*Math.sin(0.58),2.8-1.6*Math.cos(0.58),0]},dynamics:{mass:2.0,velocity:[0,0,0],linearDrag:0.02},material:{color:'#D97706',metallic:0.9,roughness:0.25},epistemic:'assumed'},
+      {id:'vac_ball',name:'Vacuum Sphere',kind:'rigidBody',isStatic:false,geometry:{type:'sphere',radius:0.16},pose:{position:[2.7,2.2,0]},dynamics:{mass:0.5,velocity:[0,0,0]},material:{color:'#2DD4BF',metallic:0.2,roughness:0.35,restitution:0.82},epistemic:'assumed'}
+    ],
+    constraints:[{id:'rod_1',type:'distance',bodyA:'pivot_1',bodyB:'bob_1',length:1.6}], opticalElements:[]
+  };
+}
+
+function simulateWorld(w, dur=4, dt=0.01) {
+  const g = w.environment.gravity, nbody = !!w.physicalLaws?.nBodyGravity, G = w.physicalLaws?.G || 1.0;
+  const planes = w.entities.filter(e => e.geometry.type === 'plane');
+  const bodies = w.entities.filter(e => e.geometry.type !== 'plane').map(e => ({
+    id:e.id, isStatic:e.isStatic, mass:e.isStatic?Infinity:(e.dynamics.mass?.value ?? e.dynamics.mass ?? 1),
+    p:[...e.pose.position], v:[...e.dynamics.velocity], drag:e.dynamics.linearDrag?.value ?? e.dynamics.linearDrag ?? 0,
+    r:e.geometry.radius || (e.geometry.size?.[1]||0.3)*0.5, eCoeff:e.material.restitution?.value ?? e.material.restitution ?? 0.8
+  }));
+  const idx = Object.fromEntries(bodies.map((b,i)=>[b.id,i]));
+  const springs = (w.constraints||[]).filter(c=>c.type==='spring'), rods = (w.constraints||[]).filter(c=>c.type==='distance');
+  const dot = (a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const accFn = (P, V) => {
+    const A = bodies.map((b,i)=> b.isStatic ? [0,0,0] : [g[0]-b.drag*V[i][0]/b.mass, g[1]-b.drag*V[i][1]/b.mass, g[2]-b.drag*V[i][2]/b.mass]);
+    if (nbody) {
+      for (let i=0;i<bodies.length;i++) for (let j=i+1;j<bodies.length;j++) {
+        const d=[P[j][0]-P[i][0],P[j][1]-P[i][1],P[j][2]-P[i][2]], r2=dot(d,d)+1e-4, inv=1/(r2*Math.sqrt(r2));
+        for(let k=0;k<3;k++){ if(!bodies[i].isStatic) A[i][k]+=G*bodies[j].mass*d[k]*inv; if(!bodies[j].isStatic) A[j][k]-=G*bodies[i].mass*d[k]*inv; }
+      }
+    }
+    for (const s of springs) {
+      const ia=idx[s.bodyA], ib=idx[s.bodyB]; if(ia==null||ib==null) continue;
+      const d=[P[ib][0]-P[ia][0],P[ib][1]-P[ia][1],P[ib][2]-P[ia][2]], dist=Math.hypot(...d), dir=dist>1e-9?d.map(x=>x/dist):[1,0,0];
+      const f=-s.stiffness*(dist-(s.restLength||0))-(s.damping||0)*dot([V[ib][0]-V[ia][0],V[ib][1]-V[ia][1],V[ib][2]-V[ia][2]],dir);
+      for(let k=0;k<3;k++){ if(!bodies[ib].isStatic) A[ib][k]+=f*dir[k]/bodies[ib].mass; if(!bodies[ia].isStatic) A[ia][k]-=f*dir[k]/bodies[ia].mass; }
+    }
+    for (const r of rods) {
+      const ia=idx[r.bodyA], ib=idx[r.bodyB]; if(ia==null||ib==null||bodies[ib].isStatic) continue;
+      const d=[P[ib][0]-P[ia][0],P[ib][1]-P[ia][1],P[ib][2]-P[ia][2]], r2=dot(d,d); if(r2<1e-9) continue;
+      const lam=-(dot([A[ib][0]-A[ia][0],A[ib][1]-A[ia][1],A[ib][2]-A[ia][2]],d)+dot([V[ib][0]-V[ia][0],V[ib][1]-V[ia][1],V[ib][2]-V[ia][2]],[V[ib][0]-V[ia][0],V[ib][1]-V[ia][1],V[ib][2]-V[ia][2]]))/r2;
+      for(let k=0;k<3;k++) A[ib][k]+=lam*d[k];
+    }
+    return A;
+  };
+  let P=bodies.map(b=>[...b.p]), V=bodies.map(b=>[...b.v]), collisions=0;
+  const energy = () => {
+    let ke=0, pe=0;
+    bodies.forEach((b,i)=>{ if(!b.isStatic){ ke+=0.5*b.mass*dot(V[i],V[i]); pe-=b.mass*dot(g,P[i]); }});
+    springs.forEach(s=>{ const ia=idx[s.bodyA], ib=idx[s.bodyB]; if(ia!=null&&ib!=null){ const d=Math.hypot(P[ib][0]-P[ia][0],P[ib][1]-P[ia][1],P[ib][2]-P[ia][2]); pe+=0.5*s.stiffness*(d-(s.restLength||0))**2; }});
+    return {ke, pe, total:ke+pe};
+  };
+  let A0 = accFn(P, V);
+  const states = [{t:0, energy:energy(), entities:bodies.map((b,i)=>({id:b.id, p:[...P[i]], v:[...V[i]], a:[...A0[i]], f:b.isStatic?[0,0,0]:A0[i].map(x=>x*b.mass)}))}];
+  const steps = Math.ceil(dur/dt);
+  for (let s=1; s<=steps; s++) {
+    const a1=accFn(P,V), P2=P.map((p,i)=>p.map((x,k)=>x+0.5*dt*V[i][k])), V2=V.map((v,i)=>v.map((x,k)=>x+0.5*dt*a1[i][k]));
+    const a2=accFn(P2,V2), P3=P.map((p,i)=>p.map((x,k)=>x+0.5*dt*V2[i][k])), V3=V.map((v,i)=>v.map((x,k)=>x+0.5*dt*a2[i][k]));
+    const a3=accFn(P3,V3), P4=P.map((p,i)=>p.map((x,k)=>x+dt*V3[i][k])), V4=V.map((v,i)=>v.map((x,k)=>x+dt*a3[i][k]));
+    const a4=accFn(P4,V4);
+    bodies.forEach((b,i)=>{ if(!b.isStatic) for(let k=0;k<3;k++){ P[i][k]+=(dt/6)*(V[i][k]+2*V2[i][k]+2*V3[i][k]+V4[i][k]); V[i][k]+=(dt/6)*(a1[i][k]+2*a2[i][k]+2*a3[i][k]+a4[i][k]); }});
+    for (const r of rods) {
+      const ia=idx[r.bodyA], ib=idx[r.bodyB]; if(ia==null||ib==null||bodies[ib].isStatic) continue;
+      const d=[P[ib][0]-P[ia][0],P[ib][1]-P[ia][1],P[ib][2]-P[ia][2]], L=Math.hypot(...d);
+      if(L>1e-9){ const u=d.map(x=>x/L); P[ib]=[0,1,2].map(k=>P[ia][k]+u[k]*r.length); const vn=dot(V[ib],u); V[ib]=V[ib].map((v,k)=>v-vn*u[k]); }
+    }
+    // Sphere-sphere collisions
+    for (let i=0;i<bodies.length;i++) for (let j=i+1;j<bodies.length;j++) {
+      if (bodies[i].isStatic && bodies[j].isStatic) continue;
+      const d=[P[j][0]-P[i][0],P[j][1]-P[i][1],P[j][2]-P[i][2]], dist=Math.hypot(...d), minD=bodies[i].r+bodies[j].r;
+      if (dist>1e-9 && dist<minD) {
+        const n=d.map(x=>x/dist), imi=bodies[i].isStatic?0:1/bodies[i].mass, imj=bodies[j].isStatic?0:1/bodies[j].mass, isum=imi+imj;
+        for(let k=0;k<3;k++){ P[i][k]-=n[k]*(minD-dist)*imi/isum; P[j][k]+=n[k]*(minD-dist)*imj/isum; }
+        const vn=dot([V[j][0]-V[i][0],V[j][1]-V[i][1],V[j][2]-V[i][2]], n);
+        if (vn<0) { const e=Math.min(bodies[i].eCoeff,bodies[j].eCoeff), imp=-(1+e)*vn/isum; for(let k=0;k<3;k++){ V[i][k]-=imp*imi*n[k]; V[j][k]+=imp*imj*n[k]; } collisions++; }
+      }
+    }
+    bodies.forEach((b,i)=>{ if(b.isStatic) return; for(const pl of planes){ const n=pl.geometry.normal, sd=dot(P[i],n)-(pl.geometry.offset||0)-b.r; if(sd<0){ P[i]=P[i].map((x,k)=>x-sd*n[k]); const vn=dot(V[i],n); if(vn<0) V[i]=V[i].map((v,k)=>v-(1+b.eCoeff)*vn*n[k]); } }});
+    if (s % 2 === 0 || s === steps) states.push({t:s*dt, energy:energy(), entities:bodies.map((b,i)=>({id:b.id, p:[...P[i]], v:[...V[i]], a:[...a1[i]], f:b.isStatic?[0,0,0]:a1[i].map(x=>x*b.mass)}))});
+  }
+  return { states, collisions };
+}
+
+function traceOpticsLocal() {
+  if (!world?.opticalElements?.length) { opticalRays = []; return null; }
+  const src = world.opticalElements.find(e=>e.type==='source'), lenses = world.opticalElements.filter(e=>e.type==='thin_lens').sort((a,b)=>a.x-b.x), scr = world.opticalElements.find(e=>e.type==='screen');
+  if (!src) return null;
+  const endX = scr ? scr.x : 1.5;
+  opticalRays = [-3, 0, 3].map(ang => {
+    let x = src.x, y = src.y || 0.08, sl = Math.tan(ang * Math.PI / 180);
+    const pts = [[x, 1.05 + y, 0]];
+    for (const l of lenses) {
+      if (l.x <= x) continue;
+      y += sl * (l.x - x); x = l.x; pts.push([x, 1.05 + y, 0]);
+      sl -= y / l.focalLengthM;
+    }
+    y += sl * (endX - x); pts.push([endX, 1.05 + y, 0]);
+    return pts;
+  });
+  const do1 = lenses[0] ? lenses[0].x - src.x : null;
+  const di1 = do1 && lenses[0] ? 1 / (1/lenses[0].focalLengthM - 1/do1) : null;
+  return { rayCount: opticalRays.length, firstLensObjectDistM: do1, firstLensImageDistM: di1, imagePlaneX: di1 ? lenses[0].x + di1 : null };
+}
+
+function snapshot() { if (world) { undoStack.push(JSON.stringify(world)); if (undoStack.length > 40) undoStack.shift(); redoStack = []; } }
+
+function loadWorld(w, saveUndo = true) {
+  if (saveUndo) snapshot();
+  world = w;
+  branchSim = null;
+  document.getElementById('worldTitle').textContent = w.name;
+  document.getElementById('envGravY').value = w.environment.gravity[1];
+  const dur = parseFloat(document.getElementById('simDur').value) || 4;
+  sim = simulateWorld(w, dur, 0.01);
+  frameIdx = 0;
+  document.getElementById('timeScrub').max = Math.max(0, sim.states.length - 1);
+  const e0 = sim.states[0].energy.total, ef = sim.states.at(-1).energy.total;
+  document.getElementById('simDiag').textContent = `RK4 Steps: ${Math.ceil(dur/0.01)} | Collisions: ${sim.collisions}\nInitial E: ${e0.toFixed(3)} J | Final E: ${ef.toFixed(3)} J`;
+  const optRes = traceOpticsLocal();
+  if (optRes) document.getElementById('opticsOut').textContent = JSON.stringify(optRes, null, 2);
+  renderHierarchyAndInspector();
+}
+
+function renderHierarchyAndInspector() {
+  const list = document.getElementById('hierarchyList');
+  list.innerHTML = '';
+  for (const e of world.entities) {
+    const div = document.createElement('div');
+    div.className = 'hier-item' + (e.id === selectedId ? ' selected' : '');
+    div.innerHTML = `<span>${e.name}</span><span class="ep-tag ${e.epistemic}">${e.epistemic}</span>`;
+    div.onclick = () => { selectedId = e.id; renderHierarchyAndInspector(); };
+    list.appendChild(div);
+  }
+  const host = document.getElementById('selectedProps');
+  const ent = world.entities.find(e => e.id === selectedId);
+  if (!ent) { host.innerHTML = '<span class="muted">Click any 3D object or hierarchy item to inspect &amp; edit.</span>'; return; }
+  const mVal = ent.dynamics.mass?.value ?? ent.dynamics.mass;
+  host.innerHTML = `
+    <div class="row" style="justify-content:space-between"><strong>${ent.name}</strong><span class="ep-tag ${ent.epistemic}">${ent.epistemic}</span></div>
+    <div class="row">
+      <label class="field">Mass (kg)<input id="edMass" type="number" step="0.2" value="${mVal ?? ''}" placeholder="unknown" ${ent.isStatic?'disabled':''}></label>
+      <label class="field">X (m)<input id="edX" type="number" step="0.2" value="${ent.pose.position[0].toFixed(2)}"></label>
+      <label class="field">Y (m)<input id="edY" type="number" step="0.2" value="${ent.pose.position[1].toFixed(2)}"></label>
+    </div>
+    <div class="row">
+      <label class="field">Vx (m/s)<input id="edVx" type="number" step="0.5" value="${ent.dynamics.velocity[0].toFixed(2)}" ${ent.isStatic?'disabled':''}></label>
+      <label class="field">Vy (m/s)<input id="edVy" type="number" step="0.5" value="${ent.dynamics.velocity[1].toFixed(2)}" ${ent.isStatic?'disabled':''}></label>
+    </div>
+    <button class="btn" id="btnApplyProp">Apply Physical Update</button>
+  `;
+  document.getElementById('btnApplyProp').onclick = () => {
+    const next = structuredClone(world);
+    const t = next.entities.find(x => x.id === ent.id);
+    if (!t.isStatic) {
+      const nm = parseFloat(document.getElementById('edMass').value);
+      if (Number.isFinite(nm) && nm > 0) t.dynamics.mass = nm;
+      t.dynamics.velocity[0] = parseFloat(document.getElementById('edVx').value) || 0;
+      t.dynamics.velocity[1] = parseFloat(document.getElementById('edVy').value) || 0;
+    }
+    t.pose.position[0] = parseFloat(document.getElementById('edX').value) || 0;
+    t.pose.position[1] = parseFloat(document.getElementById('edY').value) || 0;
+    loadWorld(next);
+  };
+}
+
+// --- WebGL2 + 2D Scientific Overlay Render Loop ---
+function renderFrame() {
+  // WASD / QE Free-Flight Camera Movement
+  const spd = 0.08;
+  const fwd = [-Math.sin(camYaw), 0, -Math.cos(camYaw)], right = [Math.cos(camYaw), 0, -Math.sin(camYaw)];
+  if (keysDown.has('w')) for(let k=0;k<3;k++) camTarget[k]+=fwd[k]*spd;
+  if (keysDown.has('s')) for(let k=0;k<3;k++) camTarget[k]-=fwd[k]*spd;
+  if (keysDown.has('d')) for(let k=0;k<3;k++) camTarget[k]+=right[k]*spd;
+  if (keysDown.has('a')) for(let k=0;k<3;k++) camTarget[k]-=right[k]*spd;
+  if (keysDown.has('e')) camTarget[1]+=spd;
+  if (keysDown.has('q')) camTarget[1]-=spd;
+
+  const camPos = getCamPos();
+  const proj = M4.persp(Math.PI / 4, glCanvas.width / glCanvas.height, 0.1, 200);
+  const view = M4.lookAt(camPos, camTarget, [0, 1, 0]);
+  lastViewProj = M4.mul(proj, view);
+
+  if (gl && prog) {
+    const isSpace = world?.template === 'space';
+    gl.clearColor(isSpace ? 0.02 : 0.043, isSpace ? 0.03 : 0.063, isSpace ? 0.06 : 0.095, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(prog);
+    gl.uniform3fv(gl.getUniformLocation(prog, 'uCamPos'), camPos);
+    gl.uniform3fv(gl.getUniformLocation(prog, 'uLightDir'), [0.55, 0.85, 0.45]);
+
+    const drawObj = (mesh, pos, scale, rgb, metal, rough, alpha, sel) => {
+      const model = M4.trs(pos, scale);
+      gl.uniformMatrix4fv(gl.getUniformLocation(prog, 'uModel'), false, model);
+      gl.uniformMatrix4fv(gl.getUniformLocation(prog, 'uMVP'), false, M4.mul(lastViewProj, model));
+      gl.uniform3fv(gl.getUniformLocation(prog, 'uColor'), rgb);
+      gl.uniform1f(gl.getUniformLocation(prog, 'uMetal'), metal);
+      gl.uniform1f(gl.getUniformLocation(prog, 'uRough'), rough);
+      gl.uniform1f(gl.getUniformLocation(prog, 'uAlpha'), alpha);
+      gl.uniform1f(gl.getUniformLocation(prog, 'uSelected'), sel ? 1.0 : 0.0);
+      gl.bindVertexArray(mesh.vao);
+      gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+    };
+
+    if (world && sim) {
+      if (playing) frameIdx = (frameIdx + parseFloat(document.getElementById('timeScale').value)) % sim.states.length;
+      const st = sim.states[Math.floor(frameIdx)] || sim.states[0];
+      const posMap = Object.fromEntries(st.entities.map(e => [e.id, e]));
+      document.getElementById('timeScrub').value = Math.floor(frameIdx);
+      document.getElementById('telemetry').textContent = `t = ${st.t.toFixed(3)} s | E = ${st.energy.total.toFixed(2)} J (KE ${st.energy.ke.toFixed(2)}, PE ${st.energy.pe.toFixed(2)})`;
+
+      // Draw entities (opaque first, translucent second)
+      for (const pass of [0, 1]) {
+        for (const e of world.entities) {
+          const alpha = e.material?.opacity ?? 1.0;
+          if ((pass === 0 && alpha < 0.99) || (pass === 1 && alpha >= 0.99)) continue;
+          if (e.geometry.type === 'pointCloud') continue;
+          const p = posMap[e.id]?.p || e.pose.position;
+          const rgb = hexToRgb(e.material?.color);
+          const metal = e.material?.metallic ?? 0.2, rough = e.material?.roughness ?? 0.45;
+          if (e.geometry.type === 'plane') {
+            drawObj(meshes.box, [0, -0.06, 0], [36, 0.1, 36], rgb, 0.05, 0.9, 1.0, false);
+          } else if (e.geometry.type === 'box') {
+            const sz = e.geometry.size || [0.3, 0.3, 0.3];
+            drawObj(meshes.box, p, sz, rgb, metal, rough, alpha, e.id === selectedId);
+          } else if (e.geometry.type === 'cylinder') {
+            const r = e.geometry.radius || 0.12, h = e.geometry.height || 0.3;
+            drawObj(meshes.cylinder, p, [r, h, r], rgb, metal, rough, alpha, e.id === selectedId);
+          } else {
+            const r = e.geometry.radius || 0.16;
+            drawObj(meshes.sphere, p, [r, r, r], rgb, metal, rough, alpha, e.id === selectedId);
+          }
+        }
+      }
+      // Draw multi-region zones (translucent bounding volumes)
+      for (const reg of world.regions || []) {
+        const ctr = [0,1,2].map(k => 0.5*(reg.boundsMin[k]+reg.boundsMax[k]));
+        const sz = [0,1,2].map(k => reg.boundsMax[k]-reg.boundsMin[k]);
+        drawObj(meshes.box, ctr, sz, hexToRgb(reg.color || '#38BDF8'), 0.1, 0.1, 0.14, false);
+      }
+
+      // --- 2D Crisp Scientific Overlays (Grid, Constraints, Vectors, Trajectories, Branch Comparison, Optical Rays, Point Clouds) ---
+      ov.clearRect(0, 0, ovCanvas.width, ovCanvas.height);
+      const drawLine3D = (a, b, col, lw=1.5, dash=[]) => {
+        const sa = projectToScreen(a), sb = projectToScreen(b);
+        if (!sa || !sb) return;
+        ov.strokeStyle = col; ov.lineWidth = lw; ov.setLineDash(dash);
+        ov.beginPath(); ov.moveTo(sa[0], sa[1]); ov.lineTo(sb[0], sb[1]); ov.stroke();
+        ov.setLineDash([]);
+      };
+
+      // Ground metric grid (1m spacing)
+      if (!isSpace) {
+        for (let i=-8; i<=8; i++) {
+          drawLine3D([i, 0.005, -8], [i, 0.005, 8], 'rgba(148,163,184,0.14)', 1);
+          drawLine3D([-8, 0.005, i], [8, 0.005, i], 'rgba(148,163,184,0.14)', 1);
+        }
+      }
+      // Constraints (springs & rods)
+      for (const c of world.constraints || []) {
+        const pa = posMap[c.bodyA]?.p, pb = posMap[c.bodyB]?.p;
+        if (pa && pb) drawLine3D(pa, pb, c.type === 'spring' ? '#FBBF24' : '#CBD5E1', 2.5);
+      }
+      // Reconstructed point clouds
+      for (const e of world.entities) {
+        if (e.geometry.type === 'pointCloud' && e.geometry.vertices) {
+          ov.fillStyle = e.material?.color || '#FBBF24';
+          for (const v of e.geometry.vertices) {
+            const sp = projectToScreen(v);
+            if (sp) ov.fillRect(sp[0]-2, sp[1]-2, 4, 4);
+          }
+        }
+      }
+      // Optical Bench rays (red)
+      for (const ray of opticalRays) {
+        for (let i=1; i<ray.length; i++) drawLine3D(ray[i-1], ray[i], '#F87171', 2.2);
+      }
+      if (showOverlays) {
+        // Simulated trajectories (cyan/teal)
+        const dyn = world.entities.filter(e => !e.isStatic);
+        for (const d of dyn) {
+          ov.strokeStyle = 'rgba(45,212,191,0.65)'; ov.lineWidth = 1.8; ov.beginPath();
+          let started = false;
+          for (const s of sim.states) {
+            const se = s.entities.find(x => x.id === d.id);
+            const sp = se ? projectToScreen(se.p) : null;
+            if (!sp) { started = false; continue; }
+            if (!started) { ov.moveTo(sp[0], sp[1]); started = true; } else ov.lineTo(sp[0], sp[1]);
+          }
+          ov.stroke();
+          // Vectors on current state
+          const cur = posMap[d.id];
+          if (cur) {
+            if (Math.hypot(...cur.v) > 0.15) drawLine3D(cur.p, cur.p.map((x,k)=>x+cur.v[k]*0.22), '#38BDF8', 2.2);
+            if (Math.hypot(...cur.a) > 0.15) drawLine3D(cur.p, cur.p.map((x,k)=>x+cur.a[k]*0.08), '#FBBF24', 1.8);
+            if (Math.hypot(...cur.f) > 0.15) drawLine3D(cur.p, cur.p.map((x,k)=>x+cur.f[k]*0.04), '#FB923C', 1.8);
+            const lbl = projectToScreen(cur.p);
+            if (lbl) {
+              ov.fillStyle = '#F1F5F9'; ov.font = '11px system-ui';
+              ov.fillText(`${d.name} [${d.epistemic}]`, lbl[0] + 10, lbl[1] - 8);
+            }
+          }
+        }
+        // Overlaid Branch Comparison Trajectory (dashed white/amber)
+        if (branchSim) {
+          const d0 = dyn[0];
+          if (d0) {
+            for (let i=1; i<branchSim.states.length; i++) {
+              const a = branchSim.states[i-1].entities.find(x=>x.id===d0.id);
+              const b = branchSim.states[i].entities.find(x=>x.id===d0.id);
+              if (a && b) drawLine3D(a.p, b.p, '#FBBF24', 2.0, [5, 4]);
+            }
+          }
+        }
+      }
+    }
+  }
+  requestAnimationFrame(renderFrame);
+}
+requestAnimationFrame(renderFrame);
+
+// --- Startup & UI Controls ---
+function enterTemplate(tpl) {
+  document.getElementById('startupOverlay').classList.add('hidden');
+  if (tpl === 'recon') {
+    loadWorld(templateWorld('modern_lab'));
+    document.querySelector('[data-tab="recon"]').click();
+  } else {
+    document.getElementById('tplSelect').value = tpl;
+    loadWorld(templateWorld(tpl));
+    if (tpl === 'electrical_lab' || tpl === 'optical_lab') document.querySelector('[data-tab="labs"]').click();
+  }
+}
+document.querySelectorAll('[data-enter]').forEach(b => b.onclick = () => enterTemplate(b.dataset.enter));
+document.getElementById('btnHome').onclick = () => document.getElementById('startupOverlay').classList.remove('hidden');
+document.getElementById('tplSelect').onchange = e => loadWorld(templateWorld(e.target.value));
+document.getElementById('btnTheme').onclick = () => document.body.classList.toggle('light');
+document.getElementById('btnToggleRight').onclick = () => { document.getElementById('workspaceGrid').classList.toggle('collapsed-right'); setTimeout(resize, 50); };
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active')); b.classList.add('active');
+  ['world','labs','recon','debug'].forEach(t => document.getElementById('panel-'+t).style.display = b.dataset.tab===t ? 'flex' : 'none');
+});
+
+// Left toolbar tools
+document.querySelectorAll('.tool-btn').forEach(b => b.onclick = () => {
+  const t = b.dataset.tool;
+  if (t === 'overlays') { showOverlays = !showOverlays; b.classList.toggle('active', showOverlays); return; }
+  if (t === 'add_sphere' || t === 'add_box') {
+    const next = structuredClone(world), id = 'obj_' + (next.entities.length + 1);
+    next.entities.push({ id, name: t === 'add_box' ? 'Steel Box' : 'Teal Sphere', kind:'rigidBody', isStatic:false, geometry: t==='add_box'?{type:'box',size:[0.35,0.35,0.35]}:{type:'sphere',radius:0.18}, pose:{position:[(Math.random()-0.5)*3, 2.8, 0]}, dynamics:{mass:1.5,velocity:[0,0,0]}, material:{color:t==='add_box'?'#94A3B8':'#2DD4BF',metallic:0.5,roughness:0.35,restitution:0.75}, epistemic:'assumed' });
+    selectedId = id; loadWorld(next); return;
+  }
+  if (t === 'add_pendulum') {
+    const next = structuredClone(world), n = next.entities.length;
+    next.entities.push({id:'piv_'+n,name:'Pivot',kind:'surface',isStatic:true,geometry:{type:'sphere',radius:0.07},pose:{position:[0,3,n*0.2]},dynamics:{mass:null,velocity:[0,0,0]},material:{color:'#94A3B8'},epistemic:'assumed'});
+    next.entities.push({id:'bob_'+n,name:'Bob',kind:'pendulum',isStatic:false,geometry:{type:'sphere',radius:0.16},pose:{position:[0.8,1.7,n*0.2]},dynamics:{mass:1.5,velocity:[0,0,0]},material:{color:'#FBBF24',metallic:0.85,roughness:0.25},epistemic:'assumed'});
+    next.constraints.push({id:'rod_'+n,type:'distance',bodyA:'piv_'+n,bodyB:'bob_'+n,length:1.5});
+    loadWorld(next); return;
+  }
+  if (t === 'branch') { document.getElementById('btnBranchMoon').click(); return; }
+  if (t === 'delete' && selectedId) {
+    const next = structuredClone(world);
+    next.entities = next.entities.filter(e => e.id !== selectedId);
+    next.constraints = next.constraints.filter(c => c.bodyA !== selectedId && c.bodyB !== selectedId);
+    selectedId = null; loadWorld(next); return;
+  }
+});
+
+// Timeline controls
+document.getElementById('btnPlay').onclick = e => { playing = !playing; e.target.textContent = playing ? 'Pause' : 'Play'; };
+document.getElementById('btnStep').onclick = () => { playing = false; document.getElementById('btnPlay').textContent = 'Play'; frameIdx = (Math.floor(frameIdx) + 1) % sim.states.length; };
+document.getElementById('btnReset').onclick = () => { frameIdx = 0; };
+document.getElementById('timeScrub').oninput = e => { playing = false; document.getElementById('btnPlay').textContent = 'Play'; frameIdx = parseFloat(e.target.value); };
+document.getElementById('btnUndo').onclick = () => { if (!undoStack.length) return; redoStack.push(JSON.stringify(world)); loadWorld(JSON.parse(undoStack.pop()), false); };
+document.getElementById('btnRedo').onclick = () => { if (!redoStack.length) return; undoStack.push(JSON.stringify(world)); loadWorld(JSON.parse(undoStack.pop()), false); };
+
+document.getElementById('btnSimulate').onclick = () => {
+  const next = structuredClone(world);
+  next.environment.gravity[1] = parseFloat(document.getElementById('envGravY').value);
+  loadWorld(next);
+};
+
+document.getElementById('btnBranchMoon').onclick = () => {
+  const branchW = structuredClone(world);
+  branchW.environment.gravity[1] = -1.62;
+  const dur = parseFloat(document.getElementById('simDur').value) || 4;
+  branchSim = simulateWorld(branchW, dur, 0.01);
+  const d0 = world.entities.find(e => !e.isStatic);
+  if (d0) {
+    const a = sim.states.at(-1).entities.find(x=>x.id===d0.id), b = branchSim.states.at(-1).entities.find(x=>x.id===d0.id);
+    const diff = a && b ? Math.hypot(a.p[0]-b.p[0], a.p[1]-b.p[1], a.p[2]-b.p[2]) : 0;
+    document.getElementById('simDiag').textContent += `\nBranch [Lunar g=-1.62] overlaid (dashed amber). Final Δpos = ${diff.toFixed(3)} m.`;
+  }
+};
+
+// AI Natural-Language Command Bar (uses live backend if available, else local deterministic handler)
+document.getElementById('btnAiRun').onclick = async () => {
+  const q = document.getElementById('aiInput').value.trim(); if (!q) return;
+  if (backendLive) {
+    try {
+      const r = await fetch('http://127.0.0.1:8765/api/prompt', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({prompt:q}) });
+      if (r.ok) {
+        const wr = await fetch('http://127.0.0.1:8765/api/world');
+        const wd = await wr.json();
+        if (wd.world) { loadWorld(wd.world); return; }
+      }
+    } catch {}
+  }
+  const low = q.toLowerCase();
+  if (/optical|lens|laser/.test(low)) return loadWorld(templateWorld('optical_lab'));
+  if (/solar|orbit|planet/.test(low)) return loadWorld(templateWorld('space'));
+  if (/circuit|resistor|capacitor/.test(low)) return loadWorld(templateWorld('electrical_lab'));
+  if (/branch/.test(low)) return document.getElementById('btnBranchMoon').click();
+  if (/double.*mass/.test(low)) {
+    const next = structuredClone(world), t = next.entities.find(e => e.id === selectedId || !e.isStatic);
+    if (t) { t.dynamics.mass = (t.dynamics.mass?.value ?? t.dynamics.mass ?? 1) * 2; loadWorld(next); return; }
+  }
+  if (/moon gravity|lunar/.test(low)) { const n = structuredClone(world); n.environment.gravity[1] = -1.62; return loadWorld(n); }
+  if (/three pendulums|3 pendulums/.test(low)) {
+    const n = templateWorld('empty_grid'); n.name = '3-Pendulum Laboratory';
+    [1.0, 1.4, 1.8].forEach((L, i) => {
+      const z = (i - 1) * 0.9;
+      n.entities.push({id:'p'+i,name:'Pivot '+(i+1),kind:'surface',isStatic:true,geometry:{type:'sphere',radius:0.06},pose:{position:[0,2.8,z]},dynamics:{mass:null,velocity:[0,0,0]},material:{color:'#94A3B8'},epistemic:'assumed'});
+      n.entities.push({id:'b'+i,name:'Bob '+(i+1),kind:'pendulum',isStatic:false,geometry:{type:'sphere',radius:0.15},pose:{position:[L*Math.sin(0.55),2.8-L*Math.cos(0.55),z]},dynamics:{mass:1+0.5*i,velocity:[0,0,0]},material:{color:['#38BDF8','#2DD4BF','#FBBF24'][i],metallic:0.8,roughness:0.25},epistemic:'assumed'});
+      n.constraints.push({id:'r'+i,type:'distance',bodyA:'p'+i,bodyB:'b'+i,length:L});
+    });
+    return loadWorld(n);
+  }
+  loadWorld(templateWorld('outdoor'));
+};
+
+// Optical Bench controls
+document.getElementById('btnTraceOptics').onclick = () => {
+  if (!world.opticalElements?.length) loadWorld(templateWorld('optical_lab'));
+  const next = structuredClone(world);
+  const lens = next.opticalElements.find(e => e.type === 'thin_lens');
+  if (lens) {
+    lens.focalLengthM = parseFloat(document.getElementById('optFocal').value) || 0.4;
+    lens.x = parseFloat(document.getElementById('optLensX').value) || -0.3;
+    const ent = next.entities.find(e => e.id === lens.id);
+    if (ent) ent.pose.position[0] = lens.x;
+  }
+  loadWorld(next);
+};
+
+// Circuit Lab (MNA)
+document.getElementById('netlistBox').value = JSON.stringify([
+  {id:'V1',type:'V',n1:'in',n2:'0',value:5,waveform:'step'},
+  {id:'R1',type:'R',n1:'in',n2:'out',value:1000},
+  {id:'C1',type:'C',n1:'out',n2:'0',value:1e-6}
+], null, 2);
+function solveLin(A, b) {
+  const n=b.length, M=A.map((r,i)=>[...r,b[i]]);
+  for(let k=0;k<n;k++){
+    let p=k; for(let i=k+1;i<n;i++) if(Math.abs(M[i][k])>Math.abs(M[p][k])) p=i;
+    [M[k],M[p]]=[M[p],M[k]]; const d=M[k][k];
+    for(let j=k;j<=n;j++) M[k][j]/=d;
+    for(let i=0;i<n;i++) if(i!==k){ const f=M[i][k]; for(let j=k;j<=n;j++) M[i][j]-=f*M[k][j]; }
+  }
+  return M.map(r=>r[n]);
+}
+document.getElementById('btnCircuitDC').onclick = () => {
+  try {
+    const comps = JSON.parse(document.getElementById('netlistBox').value);
+    const nodes = [...new Set(comps.flatMap(c=>[c.n1,c.n2]))].filter(n=>n!=='0').sort();
+    const vs = comps.filter(c=>c.type==='V'||c.type==='L'), N=nodes.length, dim=N+vs.length, idx=n=>n==='0'?-1:nodes.indexOf(n);
+    const A=Array.from({length:dim},()=>Array(dim).fill(0)), b=Array(dim).fill(0);
+    comps.forEach(c=>{ if(c.type==='R'){ const g=1/c.value,i=idx(c.n1),j=idx(c.n2); if(i>=0)A[i][i]+=g; if(j>=0)A[j][j]+=g; if(i>=0&&j>=0){A[i][j]-=g;A[j][i]-=g;} }});
+    vs.forEach((c,k)=>{ const r=N+k,i=idx(c.n1),j=idx(c.n2); if(i>=0){A[i][r]+=1;A[r][i]+=1;} if(j>=0){A[j][r]-=1;A[r][j]-=1;} b[r]=c.type==='V'?c.value:0; });
+    const x=solveLin(A,b), V={0:0}; nodes.forEach((n,i)=>V[n]=Number(x[i].toPrecision(6)));
+    document.getElementById('circuitOut').textContent = 'DC Operating Point (V):\n' + JSON.stringify(V, null, 2);
+  } catch(e) { document.getElementById('circuitOut').textContent = 'Error: ' + e.message; }
+};
+document.getElementById('btnCircuitTran').onclick = () => {
+  try {
+    const comps = JSON.parse(document.getElementById('netlistBox').value);
+    const nodes = [...new Set(comps.flatMap(c=>[c.n1,c.n2]))].filter(n=>n!=='0').sort();
+    const vs = comps.filter(c=>c.type==='V'), N=nodes.length, dim=N+vs.length, idx=n=>n==='0'?-1:nodes.indexOf(n);
+    let vp=Array(N).fill(0), dt=0.0001, pts=[];
+    for(let s=0;s<=60;s++){
+      pts.push([s*dt, vp[nodes.indexOf('out')]??vp[0]]);
+      const A=Array.from({length:dim},()=>Array(dim).fill(0)), b=Array(dim).fill(0);
+      for(let i=0;i<N;i++) A[i][i]+=1e-12;
+      comps.forEach(c=>{
+        const i=idx(c.n1), j=idx(c.n2);
+        if(c.type==='R'){ const g=1/c.value; if(i>=0)A[i][i]+=g; if(j>=0)A[j][j]+=g; if(i>=0&&j>=0){A[i][j]-=g;A[j][i]-=g;} }
+        if(c.type==='C'){ const g=c.value/dt, vprev=(i>=0?vp[i]:0)-(j>=0?vp[j]:0); if(i>=0){A[i][i]+=g;b[i]+=g*vprev;} if(j>=0){A[j][j]+=g;b[j]-=g*vprev;} if(i>=0&&j>=0){A[i][j]-=g;A[j][i]-=g;} }
+      });
+      vs.forEach((c,k)=>{ const r=N+k,i=idx(c.n1),j=idx(c.n2); if(i>=0){A[i][r]+=1;A[r][i]+=1;} if(j>=0){A[j][r]-=1;A[r][j]-=1;} b[r]=c.value; });
+      vp = solveLin(A,b).slice(0,N);
+    }
+    const cc=document.getElementById('circuitCanvas'), cctx=cc.getContext('2d');
+    cctx.fillStyle='#151D29'; cctx.fillRect(0,0,cc.width,cc.height);
+    cctx.strokeStyle='#2DD4BF'; cctx.lineWidth=2; cctx.beginPath();
+    const mv=Math.max(1,...pts.map(p=>Math.abs(p[1])));
+    pts.forEach(([t,v],i)=>{ const x=10+(cc.width-20)*i/(pts.length-1), y=cc.height-12-(cc.height-24)*v/mv; if(i===0) cctx.moveTo(x,y); else cctx.lineTo(x,y); });
+    cctx.stroke();
+    document.getElementById('circuitOut').textContent = `Backward Euler Transient (60 steps). V_final = ${pts.at(-1)[1].toFixed(4)} V`;
+  } catch(e) { document.getElementById('circuitOut').textContent = 'Error: ' + e.message; }
+};
+document.getElementById('btnCircuitSync3D').onclick = () => loadWorld(templateWorld('electrical_lab'));
+
+// Reconstruction & Validation
+document.getElementById('btnTrackVideo').onclick = async () => {
+  const f = document.getElementById('videoInput').files[0];
+  if (!f) { document.getElementById('reconOut').textContent = 'Select a video file first.'; return; }
+  if (!backendLive) { document.getElementById('reconOut').textContent = 'Start local OpenCV backend: python scripts/run_backend.py'; return; }
+  const mpp = document.getElementById('videoMpp').value.trim();
+  const r = await fetch('http://127.0.0.1:8765/api/reconstruct/video?frame_stride=3' + (mpp ? `&meters_per_pixel=${encodeURIComponent(mpp)}` : ''), { method:'POST', headers:{'X-File-Name': f.name}, body: f });
+  const d = await r.json();
+  document.getElementById('reconOut').textContent = r.ok ? `Tracked ${d.trajectories.length} objects across ${d.frame_count} frames.` : `Error: ${d.error}`;
+  if (d.worldConversion?.world) loadWorld(d.worldConversion.world);
+};
+document.getElementById('btnValGeom').onclick = () => {
+  try {
+    const src = JSON.parse(document.getElementById('srcCloud').value || '[]'), ref = JSON.parse(document.getElementById('refCloud').value || '[]');
+    if (!src.length || !ref.length) throw new Error('Enter nonempty 2D/3D point arrays');
+    const dist = (a,b)=>Math.hypot(...a.map((v,i)=>v-b[i])), nn = (p,arr)=>Math.min(...arr.map(q=>dist(p,q))), mean = a=>a.reduce((s,v)=>s+v,0)/a.length;
+    const d1 = src.map(p=>nn(p,ref)), d2 = ref.map(p=>nn(p,src));
+    const cham = 0.5*(mean(d1)+mean(d2)), haus = Math.max(Math.max(...d1), Math.max(...d2)), rmse = Math.sqrt(mean(d1.map(x=>x*x)));
+    const inst = Math.max(0, parseFloat(document.getElementById('instErr').value)||0), mu = mean(d1);
+    const sd = d1.length>1 ? Math.sqrt(d1.reduce((s,v)=>s+(v-mu)**2,0)/(d1.length-1)) : 0;
+    const uExp = 1.96 * Math.hypot(d1.length>1?sd/Math.sqrt(d1.length):0, inst);
+    document.getElementById('geomMetrics').innerHTML =
+      `<div class="metric"><small>Chamfer</small><strong>${cham.toFixed(4)}</strong></div><div class="metric"><small>Hausdorff</small><strong>${haus.toFixed(4)}</strong></div>` +
+      `<div class="metric"><small>RMSE</small><strong>${rmse.toFixed(4)}</strong></div><div class="metric"><small>Unc. (95%)</small><strong>±${uExp.toFixed(4)}</strong></div>`;
+    const to3 = pts => pts.map(p=>p.length===2?[p[0],p[1],0]:p);
+    loadWorld({schema:'rdbg.scene.v3',name:'Validated Reconstruction',template:'custom',environment:{gravity:[0,-9.81,0]},regions:[],entities:[
+      {id:'rec',name:'Reconstructed Cloud',isStatic:true,geometry:{type:'pointCloud',vertices:to3(src)},pose:{position:[0,0,0]},dynamics:{mass:null,velocity:[0,0,0]},material:{color:'#FBBF24'},epistemic:'measured'},
+      {id:'ref',name:'Reference Cloud',isStatic:true,geometry:{type:'pointCloud',vertices:to3(ref)},pose:{position:[0,0,0]},dynamics:{mass:null,velocity:[0,0,0]},material:{color:'#2DD4BF'},epistemic:'assumed'}
+    ],constraints:[],opticalElements:[]});
+  } catch(e) { document.getElementById('reconOut').textContent = 'Validation error: ' + e.message; }
+};
+
+// Reality Debugger
+document.getElementById('btnDiagnose').onclick = () => {
+  const obs = document.getElementById('obsCsv').value.trim().split('\n').map(l=>l.split(',').map(Number)).filter(r=>r.length===2&&r.every(Number.isFinite));
+  if (obs.length < 4) { document.getElementById('diagOut').textContent = 'Enter at least 4 finite t,y rows.'; return; }
+  const dyn = world.entities.find(e=>!e.isStatic);
+  const res = obs.map(([t,y]) => { const s = sim.states.reduce((b,c)=>Math.abs(c.t-t)<Math.abs(b.t-t)?c:b, sim.states[0]); const e = s.entities.find(x=>x.id===dyn?.id) || s.entities[0]; return y - e.p[1]; });
+  const meanBias = res.reduce((a,b)=>a+b,0)/res.length, rmse0 = Math.sqrt(res.reduce((a,b)=>a+b*b,0)/res.length), rmseOff = Math.sqrt(res.reduce((a,b)=>a+(b-meanBias)**2,0)/res.length);
+  document.getElementById('diagOut').textContent = `Aligned: ${res.length} pts\nBaseline RMSE: ${rmse0.toFixed(4)} m\nAdditive Offset Hypothesis (${meanBias.toFixed(4)} m): RMSE = ${rmseOff.toFixed(4)} m`;
+};
+
+// Exports
+function dl(txt, name, mime='application/json') { const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([txt],{type:mime})); a.download=name; a.click(); }
+document.getElementById('btnSaveJson').onclick = () => dl(JSON.stringify(world, null, 2), 'reality_world_v3.rdbg.json');
+document.getElementById('btnExportUE').onclick = () => dl(JSON.stringify({schema:'rdbg.unreal-adapter.v3', actors:world.entities.map(e=>({actorId:e.id,label:e.name,locationCm:[e.pose.position[0]*100,-e.pose.position[2]*100,e.pose.position[1]*100]}))}, null, 2), 'unreal_adapter_v3.json');
+document.getElementById('btnExportCsv').onclick = () => {
+  const d0 = world.entities.find(e=>!e.isStatic); if (!d0) return;
+  const lines = ['time_s,x_m,y_m,z_m,vx_m_s,vy_m_s,vz_m_s', ...sim.states.map(s=>{ const e=s.entities.find(x=>x.id===d0.id); return [s.t,...e.p,...e.v].join(','); })];
+  dl(lines.join('\n'), 'trajectory.csv', 'text/csv');
+};
+
+fetch('http://127.0.0.1:8765/api/health').then(r=>r.json()).then(d=>{
+  if (d.status === 'ok') { backendLive = true; const b = document.getElementById('backendBadge'); b.textContent = `Live Backend v${d.version}`; b.classList.add('ok'); }
+}).catch(()=>{});
+
+// Initialize background 3D sandbox behind Startup Screen
+loadWorld(templateWorld('modern_lab'), false);
+</script>
+</body>
+</html>

@@ -1,0 +1,167 @@
+{
+  "RDConceptIndex": [
+    [
+      "Pendulum and nonlinear dynamics",
+      "pendulum angular small angle gravity damping restoring torque",
+      "For a point bob on a fixed massless link of length L, theta″ + b theta′ + (g/L) sin(theta) = 0 is a common viscous-damping model. The linear approximation sin(theta)≈theta is only justified at small angles. The ideal small-angle period is 2π√(L/g). A video of an uncalibrated arc can constrain g/L, but not g and L independently. Absolute energy needs mass and metric length.",
+      "https://openstax.org/books/university-physics-volume-1/pages/15-4-pendulums"
+    ],
+    [
+      "Damped oscillation",
+      "oscillation harmonic spring damping amplitude phase frequency period decay",
+      "A linear damped oscillator obeys x″+2γx′+ω₀²x=0. In the underdamped case x=A exp(−γt) cos(ωt+φ), where ω²=ω₀²−γ². The envelope time constant is 1/γ. Fitting the waveform tests the candidate model; it does not prove the restoring force is linear.",
+      "https://openstax.org/books/university-physics-volume-1/pages/15-5-damped-oscillations"
+    ],
+    [
+      "Kinematics",
+      "motion velocity acceleration displacement trajectory derivative speed",
+      "Velocity is the time derivative of position; acceleration is the derivative of velocity. A sampled video provides approximate derivatives, which amplify position error. Pixel measurements are not metric measurements without scale and a justified projection model."
+    ],
+    [
+      "Rolling and sliding",
+      "rolling slipping angular rotation wheel friction",
+      "Pure rolling on a stationary surface requires tangential center speed v=Rω. Compare the change in center position along the surface with R times the change in marker angle. Translation alone cannot establish no-slip rolling. The projected shape and marker orientation must be measurable."
+    ],
+    [
+      "Energy conservation",
+      "energy work kinetic potential dissipation conservation",
+      "For a conservative system the sum of kinetic and potential energy is constant. Nonconservative work changes mechanical energy. To calculate joules from motion, mass, metric position and a justified force model are needed."
+    ],
+    [
+      "Cooling and relaxation",
+      "cooling thermodynamics temperature equilibrium exponential time constant heat",
+      "A lumped body exchanging heat with a constant-temperature environment can approximately satisfy T′=−k(T−T_env). The solution is T_env+(T_initial−T_env)exp(−kt); τ=1/k. An exponential fit is evidence for this model, not proof that other heat-transfer mechanisms are absent."
+    ],
+    [
+      "Probability density and quantum phase",
+      "quantum probability density wavefunction hamiltonian born normalization expectation variance uncertainty",
+      "A nonnegative density p(x) is normalized when its integral is one. E[X]=∫xp(x)dx and Var[X]=∫(x−E[X])²p(x)dx. For a pure quantum state, p=|ψ|². Multiplying ψ by an arbitrary position-dependent phase preserves p but may change momentum statistics. Position density alone cannot determine a unique state or Hamiltonian. A Gaussian density can be consistent with a harmonic-oscillator ground state in suitable units, but that is not unique."
+    ],
+    [
+      "Frequency and Fourier analysis",
+      "audio sound frequency fourier spectral spectrum harmonic fundamental waveform",
+      "A Fourier transform describes frequency content over an observation window. Finite windows broaden peaks and sampling limits resolvable frequencies. A common fundamental can be absent as a spectral line even when higher harmonics are present. Frequencies alone do not identify a source uniquely."
+    ],
+    [
+      "Camera geometry and depth",
+      "camera stereo disparity triangulation projection depth focal length calibration 3d point cloud",
+      "For a rectified pinhole stereo pair with known baseline B and focal length f in pixels, optical-axis depth Z=fB/d for disparity d=uL−uR. The other coordinates follow from the principal point and focal lengths. Occluded or ambiguous matches must be rejected. Single-view apparent size cannot generally determine metric depth."
+    ],
+    [
+      "Camera motion and observability",
+      "camera stabilization shake background parallax rotation translation compensation",
+      "Image motion combines object motion, camera motion, depth and projection. Static background correspondences can constrain a 2D image transformation, but a single planar transform cannot generally remove 3D parallax. Absolute motion requires further assumptions or calibrated observations."
+    ],
+    [
+      "Identifiability and ambiguity",
+      "identity occlusion ambiguous identical prove unique unknown inverse problem identifiability",
+      "An inverse problem is identifiable only when distinct candidate parameters or histories produce distinguishable observations. Identical objects disappearing behind an obstruction may admit multiple consistent histories. Keep gaps and competing hypotheses rather than inventing an identity."
+    ],
+    [
+      "Model validation and uncertainty",
+      "regression model fit prediction extrapolation noise uncertainty residual error random deterministic",
+      "Fit parameters on training observations and compare with reserved observations. Residuals reveal misfit but do not prove a causal mechanism. A deterministic model fitting finite samples does not prove the process is nonrandom. Forecasts outside the observed interval are conditional; parameter, noise and model uncertainty differ.",
+      "https://www.itl.nist.gov/div898/handbook/pmd/section1/pmd142.htm"
+    ],
+    [
+      "Differential equations",
+      "ode differential equation derivative initial condition solver runge kutta",
+      "An ODE relates a state and its time derivatives. Initial conditions select a solution when uniqueness assumptions hold. Numerical integration approximates the trajectory, and step refinement checks numerical error. An inferred ODE must be tested against measurements."
+    ],
+    [
+      "Linear algebra",
+      "matrix eigenvalue eigenvector rank linear algebra null space least squares",
+      "Rank is the dimension of a matrix’s image; nullity is the dimension of its kernel. Eigenvectors preserve their direction up to scaling under a linear transformation. Least squares minimizes squared residuals, and rank deficiency can make parameter estimates nonunique."
+    ],
+    [
+      "Thermodynamics",
+      "entropy thermodynamics first second law heat work equilibrium",
+      "Energy conservation relates heat, work and internal-energy changes. The second law requires nonnegative total entropy production for an isolated system. A temperature time series alone cannot determine all heat flows or entropy production."
+    ],
+    [
+      "Electric circuits",
+      "voltage current resistance circuit ohm kirchhoff capacitor rc",
+      "For a linear resistor V=IR. Kirchhoff current and voltage laws constrain circuit models. An ideal first-order RC circuit has a time constant RC. A single measured transient may identify the product RC without separately determining both components."
+    ],
+    [
+      "Wave mechanics",
+      "wave wavelength phase group velocity dispersion superposition",
+      "A wave transports disturbances. For a monochromatic component phase velocity is ω/k, while group velocity is dω/dk in a differentiable dispersion relation. Different frequencies may propagate differently; a single recording often cannot separate all propagation parameters."
+    ],
+    [
+      "Sampling and aliasing",
+      "sample sampling nyquist aliasing frame rate timestamp sensor",
+      "Uniform sampling at rate fs cannot uniquely resolve arbitrary frequency components above fs/2 without prior band limitation. Browser event receipt times are not necessarily hardware timestamps. Different clocks require synchronization or uncertainty bounds."
+    ],
+    [
+      "Noise and filtering",
+      "filter smoothing denoise noise kalman signal",
+      "A filter trades noise reduction against loss of information and possible phase distortion. Compare raw and filtered series; never replace originals. A filter cannot recover missing evidence without a model."
+    ],
+    [
+      "Forces and Newton’s laws",
+      "force mass newton inertia net force free body",
+      "Newton’s second law relates net force to the rate of change of momentum. For constant mass, F_net = ma. Measuring acceleration alone does not identify the individual forces or the mass. A free-body diagram specifies the candidate interactions."
+    ],
+    [
+      "Momentum and collisions",
+      "momentum impulse collision restitution conservation",
+      "For a system with negligible net external impulse, total momentum is conserved. Kinetic energy is conserved only in an elastic collision. Inferring a coefficient of restitution needs relative velocities along the contact normal before and after impact."
+    ],
+    [
+      "Rotation and rigid-body motion",
+      "rotation torque angular momentum moment inertia orientation",
+      "Rigid-body motion can be separated into translation and rotation. Torque changes angular momentum, and a fixed-axis relation is τ=Iα for constant moment of inertia. Tracking a centroid alone does not recover a rotation angle."
+    ],
+    [
+      "Fluid mechanics",
+      "fluid pressure buoyancy bernoulli viscosity drag reynolds",
+      "Pressure acts normal to surfaces; viscosity describes resistance to deformation. Bernoulli’s relation requires restrictive flow conditions. Reynolds number compares inertial and viscous effects; a video without scale and fluid properties cannot establish its value."
+    ],
+    [
+      "Elasticity and material properties",
+      "stress strain young modulus elastic deformation material",
+      "Stress is force per area; strain is fractional deformation. In a linear uniaxial elastic regime, Young’s modulus is stress divided by strain. A deformation image does not determine stress unless the applied force and geometry are known."
+    ],
+    [
+      "Heat transfer",
+      "conduction convection radiation thermal conductivity",
+      "Conduction transfers heat through temperature gradients; convection involves fluid motion and radiation involves electromagnetic energy exchange. A cooling curve alone may be consistent with several mechanisms. Distinguishing them requires controlled measurements or boundary conditions."
+    ],
+    [
+      "Interference and diffraction",
+      "interference diffraction slit fringe coherence optics",
+      "Interference is superposition of waves with a relative phase. Diffraction arises from finite apertures or obstacles. Fringe spacing depends on wavelength and geometry; intensity alone does not directly recover the optical phase."
+    ],
+    [
+      "Electromagnetism",
+      "electric field magnetic electromagnetic maxwell induction flux",
+      "Electric and magnetic fields interact with charges and currents. Faraday’s law relates induced electromotive force to the change in magnetic flux. A measured voltage does not uniquely identify the field configuration."
+    ],
+    [
+      "Quantum measurement",
+      "measurement observable operator eigenstate superposition measurement collapse",
+      "Quantum observables are represented by operators. A measurement outcome has probabilities determined by the state and the measurement basis. Repeated measurements can estimate outcome statistics; one distribution generally does not identify a complete state."
+    ],
+    [
+      "Statistical inference",
+      "confidence interval hypothesis sample population statistical significance",
+      "A sample estimates a population only under a sampling model. Confidence intervals describe repeated-sampling coverage under assumptions, not the probability of a fixed parameter after observing data. Correlated samples cannot be counted as independent evidence."
+    ],
+    [
+      "Dimensional analysis",
+      "dimension units dimensional analysis scale conversion",
+      "A physically meaningful equation must be dimensionally consistent. Dimensionless groups can reduce the number of independent parameters. Pixels, seconds and metric lengths are different units; a geometric calibration is needed to convert image displacement to distance."
+    ],
+    [
+      "Geometry of image motion",
+      "head face person tilt gesture landmark pose image motion",
+      "Image activity can come from a subject turning, deforming, moving in depth, changing lighting, or from camera movement. A centroid track is not a head-pose estimate. Reliable orientation needs a validated landmark or pose model and suitable camera geometry."
+    ],
+    [
+      "Numerical simulation",
+      "simulation numerical stability convergence discretization timestep",
+      "A simulation approximates a chosen model rather than establishing that the model is true. Verify numerical convergence by refining time or space steps, then validate predictions against independent experimental observations."
+    ]
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "optical": [
+    "source",
+    "lens",
+    "screen"
+  ],
+  "electrical": [
+    "supply",
+    "switch",
+    "load",
+    "probe"
+  ],
+  "scope": "Illustrated front views. Calibration and physical properties are not encoded in the pixels."
+}

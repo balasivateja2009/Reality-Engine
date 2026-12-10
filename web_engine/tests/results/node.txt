@@ -1,0 +1,29 @@
+✔ ordered and shuffled generated graphs agree with independent arithmetic (341.760081ms)
+✔ read original once, consume result, retain row mapping, declaration and evidence lineage (8.801167ms)
+✔ failed or missing output blocks dependents and preserves independent results (5.090547ms)
+✔ reject malformed graphs before execution, preserving request and evidence boundaries (0.923574ms)
+✔ cancellation is recorded for every unstarted operation (2.757531ms)
+✔ flat v2 requests preserve response shape, legacy reports pass through follow-up (1.811764ms)
+✔ workflow advertises protocol and persists graph before asking for interpretation (2.925416ms)
+✔ composed integration detects missing observations in original lineage (1.987371ms)
+✔ oscillator trajectory agrees with independent analytic solution (12.991557ms)
+✔ cooling model predicts unseen samples using original-table workflow (15.651449ms)
+✔ rectified stereo on independent generated textures and metric scales (55.555411ms)
+✔ local natural-language result distinguishes an ordinary sample mean from a density expectation (8.208737ms)
+✔ 170 generated shifted/scaled triangular densities and grid refinements (10.799505ms)
+✔ uniform densities, invalid grids, and numerical range failures (0.50686ms)
+✔ 90 independently integrated irregular piecewise-linear functions (3.494501ms)
+✔ column roles disambiguate mass density, cumulative probability and named density (5.968081ms)
+✔ stereo records require explicit rectification, both focal lengths and metric scale (1.218111ms)
+✔ all public routes serve the corresponding assets without a database (25.153461ms)
+✔ pairing, per-origin writes, readiness and logout (18.353387ms)
+✔ old-format report and small original round trip; archive and project deletion (8.969974ms)
+✔ resumable upload retries, incomplete finish and byte-identical download (69.843112ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 493.984898

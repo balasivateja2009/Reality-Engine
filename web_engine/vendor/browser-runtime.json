@@ -1,0 +1,7 @@
+{
+  "LIB": "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1",
+  "LANGUAGE": "onnx-community/Qwen2.5-0.5B-Instruct",
+  "REVISION": "516c8d04add8a80c5228f32102b57953b8d421a9",
+  "VISION": "Xenova/detr-resnet-50",
+  "VISION_REVISION": "ad822fcd8752cbae036ec702ffa34b3d2ee8fe27"
+}
