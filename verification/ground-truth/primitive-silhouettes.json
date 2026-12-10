@@ -1,0 +1,10 @@
+{
+  "labels": [
+    "sphere",
+    "cylinder",
+    "cone",
+    "box"
+  ],
+  "scale": "unknown",
+  "scope": "Illustrated silhouettes for recognition and insufficient metric evidence checks."
+}

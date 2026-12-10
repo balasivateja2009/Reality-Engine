@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reality Engine</title>
+  <link rel="stylesheet" href="./studio.css">
+  <script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+</head>
+<body>
+  <main id="space" aria-label="Editable 3D world"></main>
+  <header>
+    <a class="identity" href="./" aria-label="Reality Engine home"><span class="logo">◈</span><span>REALITY ENGINE</span></a>
+    <details id="world-menu">
+      <summary><span id="world-name">Untitled world</span><span aria-hidden="true">⌄</span></summary>
+      <div class="menu">
+        <button id="create-world">New world</button><button id="save-world">Save world</button><button id="open-world">Open world</button>
+        <button id="add-component">Add component</button><button id="new-plot">New plot</button>
+        <div class="menu-rule"></div>
+        <button id="undo">Undo</button><button id="redo">Redo</button><button id="conditions">World conditions</button>
+        <button id="recent-work" hidden>Recent work</button>
+        <button id="examples">Examples</button><button id="assistant-settings">Assistant settings</button>
+      </div>
+    </details>
+  </header>
+  <div id="empty-message" hidden>
+    <h1>What will you make?</h1>
+    <p>Describe a system, explore a question, or attach something you want to understand.</p>
+  </div>
+  <section id="figure" hidden aria-label="Scientific visualization"></section>
+  <aside id="context" hidden aria-label="Current work">
+    <div class="sheet-header"><h2 id="context-title"></h2><button id="close-context" aria-label="Close">×</button></div>
+    <div id="context-body"></div>
+  </aside>
+  <section id="playbar" hidden aria-label="Simulation">
+    <button id="run-system">Run</button>
+    <div id="transport" hidden>
+      <button id="play-toggle" aria-label="Pause">❚❚</button>
+      <button id="step" aria-label="Step forward">›</button>
+      <input type="range" id="scrub" min="0" value="0" step="1" aria-label="Timeline">
+      <output id="time">0.00 s</output>
+    </div>
+  </section>
+  <footer>
+    <div id="navigation">
+      <button id="frame-world" aria-label="Frame the world" title="Frame the world">⌖</button>
+      <button id="navigation-help" aria-label="How to move around" title="How to move around">?</button>
+    </div>
+    <div id="conversation">
+      <div id="notice" role="status" hidden></div>
+      <button id="active-task" type="button" hidden>Open draft</button>
+      <div id="attachments" hidden></div>
+      <form id="objective" autocomplete="off">
+        <button id="attach" type="button" title="Attach evidence" aria-label="Attach evidence">＋</button>
+        <input id="files" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm,video/x-msvideo,text/csv,.csv,audio/wav,.wav" multiple hidden>
+        <input id="objective-text" aria-label="What would you like to do?" placeholder="Ask anything about this world" maxlength="4000" required>
+        <button id="submit" class="accent" type="submit" aria-label="Plan">↑</button>
+      </form>
+    </div>
+  </footer>
+  <script type="module" src="./studio.js"></script>
+</body>
+</html>

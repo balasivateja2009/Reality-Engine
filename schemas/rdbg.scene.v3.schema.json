@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reality-engine.local/schemas/rdbg.scene.v3.schema.json",
+  "title": "Reality Engine Universal Physical World (rdbg.scene.v3)",
+  "type": "object",
+  "required": [
+    "schema",
+    "id",
+    "name",
+    "template",
+    "coordinateFrame",
+    "environment",
+    "atmosphereVisuals",
+    "regions",
+    "entities",
+    "constraints"
+  ],
+  "properties": {
+    "schema": {
+      "const": "rdbg.scene.v3"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "template": {
+      "enum": [
+        "empty_grid",
+        "modern_lab",
+        "outdoor",
+        "workshop",
+        "electrical_lab",
+        "optical_lab",
+        "space",
+        "lunar",
+        "custom"
+      ]
+    },
+    "description": {
+      "type": "string"
+    },
+    "coordinateFrame": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "calibrated",
+        "unit"
+      ]
+    },
+    "environment": {
+      "type": "object"
+    },
+    "atmosphereVisuals": {
+      "type": "object"
+    },
+    "regions": {
+      "type": "array",
+      "maxItems": 32
+    },
+    "physicalLaws": {
+      "type": "object"
+    },
+    "entities": {
+      "type": "array",
+      "maxItems": 512
+    },
+    "constraints": {
+      "type": "array",
+      "maxItems": 512
+    },
+    "equations": {
+      "type": "array",
+      "maxItems": 64
+    },
+    "circuits": {
+      "type": "array",
+      "maxItems": 32
+    },
+    "opticalElements": {
+      "type": "array",
+      "maxItems": 64
+    },
+    "instruments": {
+      "type": "array",
+      "maxItems": 128
+    },
+    "experiments": {
+      "type": "array",
+      "maxItems": 32
+    },
+    "visualizations": {
+      "type": "array",
+      "maxItems": 24
+    },
+    "activity": {
+      "type": "array",
+      "maxItems": 24
+    },
+    "branches": {
+      "type": "object"
+    },
+    "temporalStates": {
+      "type": "array"
+    },
+    "evidence": {
+      "type": "array"
+    },
+    "investigations": {
+      "type": "array",
+      "maxItems": 12
+    },
+    "researchProjects": {
+      "type": "array",
+      "maxItems": 16
+    }
+  }
+}

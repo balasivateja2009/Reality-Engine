@@ -1,0 +1,11 @@
+{
+  "name": "reality-debugger-review",
+  "version": "10.7.0-review.1",
+  "private": true,
+  "engines": {"node": ">=24"},
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node tools/build.mjs && node --test tests/*.test.mjs",
+    "start": "node tools/review-server.mjs"
+  }
+}

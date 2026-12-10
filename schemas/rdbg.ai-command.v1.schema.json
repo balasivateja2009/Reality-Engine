@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reality-engine.local/schemas/rdbg.ai-command.v1.schema.json",
+  "title": "Reality Engine Validated AI Command Envelope",
+  "type": "object",
+  "required": [
+    "schema",
+    "requestId",
+    "summary",
+    "commands"
+  ],
+  "properties": {
+    "schema": {
+      "const": "rdbg.ai-command.v1"
+    },
+    "requestId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "summary": {
+      "type": "string"
+    },
+    "objective": {
+      "type": "string",
+      "maxLength": 1000
+    },
+    "baseWorldDigest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "missingEvidence": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "commands": {
+      "type": "array",
+      "maxItems": 24,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "action",
+          "params"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,47}$"
+          },
+          "action": {
+            "enum": [
+              "world.create",
+              "world.compose",
+              "world.construct",
+              "math.visualize",
+              "world.runExperiment",
+              "workflow.advance",
+              "science.runGraph",
+              "world.loadTemplate",
+              "world.modify",
+              "world.addEntity",
+              "world.updateEntity",
+              "world.removeEntity",
+              "world.setEnvironment",
+              "world.addRegion",
+              "world.setPhysicalLaw",
+              "world.addConstraint",
+              "world.addInstrument",
+              "world.branch",
+              "world.compareBranches",
+              "sim.mechanics",
+              "sim.circuitDC",
+              "sim.circuitAC",
+              "sim.circuitTransient",
+              "sim.heat1D",
+              "sim.thermalLumped",
+              "sim.idealGas",
+              "sim.wave1D",
+              "sim.optics",
+              "sim.opticalBench",
+              "sim.electromagnetism",
+              "sim.fluidStatics",
+              "instruments.sample",
+              "math.ode",
+              "math.fit",
+              "math.symbolic",
+              "reconstruct.stereo",
+              "reconstruct.videoTrack",
+              "reconstruct.validateGeometry",
+              "reconstruct.annotate",
+              "reconstruct.measuredProxy",
+              "reconstruct.toWorld",
+              "diagnose.discrepancy",
+              "diagnose.compareWorld"
+            ]
+          },
+          "params": {
+            "type": "object"
+          },
+          "dependsOn": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

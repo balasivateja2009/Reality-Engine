@@ -1,0 +1,109 @@
+{
+  "RDIntentExamples": {
+    "overview": [
+      "what is happening here",
+      "what do you see",
+      "explain this experiment",
+      "tell me what is going on",
+      "what can you understand from this recording",
+      "analyse this",
+      "investigate this evidence",
+      "what can we learn from it",
+      "describe the video",
+      "what happened"
+    ],
+    "motion": [
+      "how does it move",
+      "track the object path",
+      "where did it go",
+      "find velocity speed acceleration",
+      "measure displacement distance traveled",
+      "what is its trajectory",
+      "does it move horizontally or vertically",
+      "which part is moving",
+      "track the head movement",
+      "how fast does it change position"
+    ],
+    "dynamics": [
+      "derive the governing equation",
+      "which physical law explains motion",
+      "is this a pendulum",
+      "find the damping coefficient",
+      "is it rolling without slipping",
+      "calculate force energy momentum",
+      "what causes this motion",
+      "is it periodic or random",
+      "find oscillation frequency period",
+      "what mathematical model describes this"
+    ],
+    "forecast": [
+      "predict where it goes next",
+      "estimate future position",
+      "what happens after the end",
+      "forecast at 10 seconds",
+      "extrapolate future values",
+      "what will happen next",
+      "how long until equilibrium"
+    ],
+    "geometry": [
+      "reconstruct this in three dimensions",
+      "estimate object depth distance",
+      "calculate size length area",
+      "stereo disparity point cloud",
+      "camera calibration geometry",
+      "how big is it",
+      "reconstruct the shape",
+      "camera position"
+    ],
+    "audio": [
+      "what is that sound",
+      "what frequencies are present",
+      "analyze audio signal spectrum",
+      "what pitch is it",
+      "find harmonics and fundamental",
+      "is there speech in the recording",
+      "identify the noise",
+      "what can you hear"
+    ],
+    "data": [
+      "discover the relationship between variables",
+      "fit the numerical data",
+      "what pattern is in this dataset",
+      "calculate average variance standard deviation",
+      "normalize probability density expectation",
+      "find the trend in this table",
+      "compare the models",
+      "estimate the parameters"
+    ],
+    "concept": [
+      "explain the concept of",
+      "what is meant by",
+      "teach me about",
+      "why does this happen",
+      "how does this work",
+      "what is the difference between",
+      "define this term",
+      "explain the equation",
+      "help me understand this"
+    ],
+    "quality": [
+      "how accurate is this",
+      "what is the uncertainty",
+      "can we trust the results",
+      "what information is missing",
+      "can you prove that",
+      "what can be determined from this alone",
+      "is this result reliable",
+      "what are the limitations",
+      "why are these measurements wrong",
+      "how can i improve this experiment"
+    ],
+    "calculation": [
+      "calculate this expression",
+      "evaluate the expression",
+      "compute a numerical value",
+      "solve this arithmetic",
+      "what is two plus two"
+    ]
+  }
+}
