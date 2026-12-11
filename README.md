@@ -2,7 +2,7 @@
 
 Reality Engine is an interactive browser workspace for building physical systems, reconstructing supported geometry and motion from evidence, and testing predictions against measurements. Personal World uses one authoritative Python world, scientific backend and evidence journal. The browser release is functional within the scopes documented below. The full original specification remains partially implemented.
 
-## Run Personal World
+## Run the Personal World
 
 Use 64-bit Python 3.10 or later and a browser with WebGL 2. Node.js and npm are required for building from source. The portable browser archive includes the pinned Three.js renderer and runs without Node.js.
 
